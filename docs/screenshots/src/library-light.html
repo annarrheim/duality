@@ -1,0 +1,121 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="adw.css">
+<script src="common.js"></script>
+<style>
+  .window { width: 1400px; height: 880px; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .gallery { flex: 1; padding: 26px 28px; overflow: hidden; background: var(--window-bg); }
+  .gallery-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 20px; }
+  .card { border-radius: 12px; }
+  .thumb { position: relative; aspect-ratio: 16/10; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--border), 0 2px 6px var(--shade); }
+  .thumb > div { position: absolute; inset: 0; }
+  .thumb .d { clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%); }
+  .thumb .seam { position: absolute; inset: 0; background: linear-gradient(112deg, transparent calc(50% - 1px), rgba(255,255,255,.85) 50%, transparent calc(50% + 1px)); }
+  .card.selected .thumb { box-shadow: 0 0 0 3px var(--accent), 0 4px 14px var(--shade); }
+  .meta { display: flex; align-items: center; justify-content: space-between; padding: 9px 4px 0; }
+  .meta .name { font-weight: 700; }
+  .modes { display: flex; gap: 6px; color: var(--dim); }
+  .modes svg { width: 13px; height: 13px; }
+  .add-card .thumb { box-shadow: none; border: 2px dashed rgba(0,0,0,.18); display: grid; place-items: center; color: var(--dim); background: rgba(0,0,0,.02); }
+  .add-card .thumb .inner { text-align: center; }
+  .add-card .thumb svg { width: 26px; height: 26px; }
+
+  .details { width: 470px; flex-shrink: 0; background: var(--sidebar-bg); box-shadow: inset 1px 0 var(--shade); padding: 24px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .details .previews { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--dim); margin-top: 8px; }
+  .label svg { width: 13px; height: 13px; }
+  .big-preview { margin-top: 2px; }
+  .actions { display: flex; gap: 10px; margin-top: auto; }
+  .actions .btn.pill { flex: 1; }
+  .actions .btn.pill.icon { flex: 0 0 48px; }
+  .add-card .thumb { aspect-ratio: auto; height: 120px; }
+  .toast { position: absolute; left: 50%; translate: -50% 0; bottom: 74px; background: rgba(30,30,32,.94); color: #fff; padding: 11px 18px; border-radius: 99px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.3); display: flex; gap: 14px; align-items: center; }
+  .toast b { color: #ffb08f; }
+</style></head>
+<body class="light">
+  <div class="desktop" data-scene="alpine:light"></div>
+
+  <div class="window">
+    <div class="headerbar">
+      <button class="btn"><span data-icon="plus"></span>New Pair</button>
+      <button class="btn flat icon" title="Import"><span data-icon="import"></span></button>
+      <div class="title">Duality<small>6 pairs</small></div>
+      <button class="btn flat icon"><span data-icon="search"></span></button>
+      <button class="btn flat icon"><span data-icon="menu"></span></button>
+      <span class="winctl"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.5"/></svg></span>
+    </div>
+
+    <div class="body">
+      <div class="gallery">
+        <div class="gallery-head">
+          <div class="title-3">Library</div>
+          <div class="dim caption">Follows the system style · Settings › Appearance</div>
+        </div>
+        <div class="grid">
+          <div class="card selected">
+            <div class="thumb"><div data-scene="alpine:light"></div><div class="d" data-scene="alpine:dark"></div><div class="seam"></div></div>
+            <div class="meta"><span class="name">Alpine</span><span class="badge"><span data-icon="check"></span>Applied</span></div>
+          </div>
+          <div class="card">
+            <div class="thumb"><div data-scene="dunes:light"></div><div class="d" data-scene="dunes:dark"></div><div class="seam"></div></div>
+            <div class="meta"><span class="name">Dunes</span><span class="modes"><span data-icon="sun"></span><span data-icon="moon"></span></span></div>
+          </div>
+          <div class="card">
+            <div class="thumb"><div data-scene="coast:light"></div><div class="d" data-scene="coast:dark"></div><div class="seam"></div></div>
+            <div class="meta"><span class="name">Coastline</span><span class="modes"><span data-icon="sun"></span><span data-icon="moon"></span></span></div>
+          </div>
+          <div class="card">
+            <div class="thumb"><div data-scene="forest:light"></div><div class="d" data-scene="forest:dark"></div><div class="seam"></div></div>
+            <div class="meta"><span class="name">Evergreen</span><span class="modes"><span data-icon="sun"></span><span data-icon="moon"></span></span></div>
+          </div>
+          <div class="card">
+            <div class="thumb"><div data-scene="lavender:light"></div><div class="d" data-scene="lavender:dark"></div><div class="seam"></div></div>
+            <div class="meta"><span class="name">Lavender</span><span class="modes"><span data-icon="sun"></span><span data-icon="moon"></span></span></div>
+          </div>
+          <div class="card">
+            <div class="thumb"><div data-scene="aurora:light"></div><div class="d" data-scene="aurora:dark"></div><div class="seam"></div></div>
+            <div class="meta"><span class="name">Aurora</span><span class="modes"><span data-icon="sun"></span><span data-icon="moon"></span></span></div>
+          </div>
+          <div class="card add-card">
+            <div class="thumb"><div class="inner"><span data-icon="image"></span><div class="heading" style="margin-top:8px">Drop images here</div><div class="caption">or click <b>New Pair</b></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="details">
+        <div>
+          <div class="title-1">Alpine</div>
+          <div class="dim caption" style="margin-top:4px">Added 12 Nov 2026 · 2 images · 7.4 MB</div>
+        </div>
+
+        <div>
+          <div class="previews">
+            <div>
+              <div class="mini-desktop is-light" data-scene="alpine:light"><div class="topbar">Thu 28 Nov 10:24</div><div class="win"></div><div class="dock"><i style="background:#e95420"></i><i style="background:#3584e4"></i><i style="background:#33d17a"></i><i style="background:#f6d32d"></i></div></div>
+              <div class="label"><span data-icon="sun"></span>Light · alpine-day.jpg</div>
+            </div>
+            <div>
+              <div class="mini-desktop is-dark" data-scene="alpine:dark"><div class="topbar">Thu 28 Nov 22:41</div><div class="win"></div><div class="dock"><i style="background:#e95420"></i><i style="background:#3584e4"></i><i style="background:#33d17a"></i><i style="background:#f6d32d"></i></div></div>
+              <div class="label"><span data-icon="moon"></span>Dark · alpine-night.jpg</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="boxed-list">
+          <div class="row"><div class="grow"><div>Show in GNOME Settings</div><div class="sub">Listed under Settings › Appearance › Background</div></div><div class="switch on"></div></div>
+          <div class="row"><div class="grow"><div>Replace light image…</div><div class="sub">Or drag a file onto the light preview</div></div><span class="dim" data-icon="folder"></span></div>
+          <div class="row"><div class="grow"><div>Replace dark image…</div><div class="sub">Or drag a file onto the dark preview</div></div><span class="dim" data-icon="folder"></span></div>
+        </div>
+
+        <div class="actions">
+          <button class="btn pill suggested"><span data-icon="check"></span>Applied</button>
+          <button class="btn pill icon" style="width:42px;padding:0" title="Export"><span data-icon="export"></span></button>
+          <button class="btn pill icon destructive" style="width:42px;padding:0" title="Delete"><span data-icon="trash"></span></button>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <div class="toast">Wallpaper set to <b>Alpine</b><span style="opacity:.6">·</span><span style="color:#ffb08f">Undo</span></div>
+</body></html>

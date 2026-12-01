@@ -1,0 +1,23 @@
+[package]
+name = "duality"
+version = "0.1.0"
+edition = "2024"
+description = "Pick images from disk and use them as a light/dark wallpaper that follows the GNOME system style"
+license = "GPL-3.0-or-later"
+authors = ["Anler Hdez <anler86@gmail.com>"]
+readme = "README.md"
+keywords = ["gnome", "wallpaper", "gtk4", "libadwaita", "dark-mode"]
+categories = ["gui"]
+
+[lib]
+name = "duality"
+path = "src/lib.rs"
+
+[[bin]]
+name = "duality"
+path = "src/main.rs"
+
+[dependencies]
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }

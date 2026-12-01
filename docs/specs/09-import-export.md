@@ -1,0 +1,46 @@
+# 09 · Import/export
+
+## Goal
+A pair can be exported to a single `.duality` file and imported on another machine or account, from both the GUI and the CLI.
+
+## Depends on
+05 (Export button), 08 (CLI)
+
+## Scope
+- File format: a zip archive with the extension `.duality` and MIME type `application/x-duality`:
+  ```
+  manifest.json      # same schema as stage 03 (id may be regenerated on import)
+  light.<ext>
+  dark.<ext>
+  ```
+- GUI:
+  - **Export…** in the details pane opens a save dialog, with `<name>.duality` as the default file name
+  - **Import…** in the header bar opens a file dialog that can import several `.duality` files at once
+  - Dropping `.duality` files onto the gallery imports them (extends stage 06)
+- CLI:
+  - `duality export <id|name> [-o file]`
+  - `duality import <file>... [--apply]`
+- If an imported pair has the same ID as an existing one, it gets a new ID. If the name is taken, it's suffixed: "Alpine (2)".
+- Validation: reject archives without a manifest, with an unsupported `version`, with unexpected entries, with path traversal (`../`) or with more than 200 MB uncompressed
+
+## Out of scope
+- Bundles of several pairs in one archive (possible later)
+
+## Design notes
+- `src/core/archive.rs` uses the `zip` crate. Images are stored without compression, since JPEG and PNG are already compressed.
+- Import extracts into a temporary folder, validates, then reuses the atomic `Library::add` path from stage 03.
+- Registering the MIME type (shared-mime-info XML) and opening `.duality` files with Duality on double-click both happen in stage 10.
+
+## Tasks
+- [ ] Add the archive writer and reader, with tests for round-trip, path traversal, oversize and a missing manifest
+- [ ] Add the Export and Import actions to the GUI, and handle `.duality` drops
+- [ ] Add the CLI subcommands
+
+## Acceptance criteria
+- Exporting Alpine, deleting it and importing the file gives an identical pair with the same images and name
+- Importing the same file twice gives "Alpine" and "Alpine (2)"
+- A crafted zip with a `../evil` entry is rejected with an error and writes nothing
+- `duality export Alpine -o /tmp/a.duality && duality import /tmp/a.duality` works
+
+## Open questions
+None.
