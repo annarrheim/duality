@@ -1,3 +1,5 @@
-fn main() {
-    println!("Duality {}", duality::version());
+mod ui;
+
+fn main() -> gtk::glib::ExitCode {
+    ui::run()
 }

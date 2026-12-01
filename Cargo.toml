@@ -18,6 +18,11 @@ name = "duality"
 path = "src/main.rs"
 
 [dependencies]
+adw = { version = "0.9.2", package = "libadwaita", features = ["v1_10"] }
+gtk = { version = "0.11.5", package = "gtk4", features = ["v4_24"] }
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
+
+[build-dependencies]
+glib-build-tools = "0.22"

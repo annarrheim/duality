@@ -34,10 +34,10 @@
 - Keep `main.rs` small: it builds the application and calls `run()`. Stage 08 adds CLI dispatch in front of it.
 
 ## Tasks
-- [ ] Add the dependencies and `build.rs`
-- [ ] Write the window template and its Rust subclass
-- [ ] Add the app actions `app.quit` and `app.about`, and set their accelerators
-- [ ] Add the empty state status page
+- [x] Add the dependencies and `build.rs`
+- [x] Write the window template and its Rust subclass
+- [x] Add the app actions `app.quit` and `app.about`, and set their accelerators
+- [x] Add the empty state status page
 
 ## Acceptance criteria
 - `cargo run` shows the window with the header bar, menu and empty state
@@ -47,3 +47,7 @@
 
 ## Decisions
 - The UI is written as GTK `.ui` XML composite templates, not Blueprint, so no extra build tools are needed.
+- libadwaita `v1_10` and gtk4 `v4_24` features match Ubuntu 26.10 (libadwaita 1.10, GTK 4.24). gtk4 needs a version feature for `gtk::Accessible` to be exported.
+
+## Open questions
+- About dialog website: `https://github.com/annarrheim/duality` is a placeholder taken from the app ID. Confirm it once the repository exists.
