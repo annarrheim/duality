@@ -188,9 +188,9 @@ The folder disappears from `list()` atomically. Anything left after a crash is c
 4. [x] **GUI Apply through the library** — tier: sonnet — files: `src/ui/window.rs` — uses: Design decisions (GUI wiring) — done when Apply copies through the library as described, build, clippy and tests pass, and `timeout 4 cargo run` shows no GTK warnings.
 
 ## Acceptance criteria
-- Apply two images, delete the originals, toggle dark mode, and the wallpaper still works
-- `~/.local/share/duality/pairs/<id>/` holds `manifest.json`, `light.*` and `dark.*`
-- Unit tests cover add, list, remove, apply and applied, and corrupt-manifest handling, where the bad pair is skipped with a warning and nothing crashes
+- [x] Apply two images, delete the originals, toggle dark mode, and the wallpaper still works
+- [x] `~/.local/share/duality/pairs/<id>/` holds `manifest.json`, `light.*` and `dark.*`
+- [x] Unit tests cover add, list, remove, apply and applied, and corrupt-manifest handling, where the bad pair is skipped with a warning and nothing crashes
 
 ## Open questions
 None.

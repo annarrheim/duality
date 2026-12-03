@@ -101,7 +101,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** S · 2–4 d
 
 ### S03 — Pair storage
-- **Kind:** feature · **Milestone:** MVP · **Status:** in-progress · **Spec:** [03-pair-storage.md](specs/03-pair-storage.md)
+- **Kind:** feature · **Milestone:** MVP · **Status:** done · **Spec:** [03-pair-storage.md](specs/03-pair-storage.md)
 - **Goal:** An applied selection is saved as a pair of copied images, so deleting the originals doesn't break the wallpaper.
 - **Scope:**
   - In: `Pair`, versioned `Manifest`, `Library` (open, list, get, add, remove, apply, applied), atomic writes
@@ -110,8 +110,8 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Brief refs:** §2 feature 3; §6 "Pair storage (library)"
 - **Deliverables:** `src/core/library.rs` with tests on a `TempDir`. The GUI calls `add` then `apply`.
 - **Acceptance criteria:**
-  - [ ] Deleting the original files leaves the wallpaper working
-  - [ ] A simulated crash mid-add leaves no partial pair folder
+  - [x] Deleting the original files leaves the wallpaper working
+  - [x] A simulated crash mid-add leaves no partial pair folder
 - **Estimate:** M · 4–7 d
 
 ### S13 — Spike: wallpaper image formats
@@ -261,3 +261,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-03: became the source of truth for status; `docs/spec.md` removed (D2).
 - 2026-12-03: S01 done (window checks passed by hand).
 - 2026-12-03: S02 done. Apply, `picture-uri-dark`, style switching and accented paths were checked by hand. Review fixes and a fix for the slot sizes found by hand are recorded in spec 02.
+- 2026-12-03: S03 done. Copies, on-disk layout and the wallpaper surviving deleted originals were checked by hand. Review fixes are recorded in spec 03.
