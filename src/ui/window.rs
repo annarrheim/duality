@@ -84,6 +84,8 @@ mod imp {
         pub replacing: RefCell<HashSet<String>>,
         /// The New Pair dialog this window has open, if any.
         pub new_pair_dialog: RefCell<glib::WeakRef<NewPairDialog>>,
+        /// The delete waiting for its Undo toast to expire.
+        pub pending_delete: RefCell<Option<super::PendingDelete>>,
     }
 
     impl Default for DualityWindow {
@@ -126,6 +128,7 @@ mod imp {
                 editing_object: RefCell::new(None),
                 replacing: RefCell::new(HashSet::new()),
                 new_pair_dialog: RefCell::new(glib::WeakRef::new()),
+                pending_delete: RefCell::new(None),
             }
         }
     }
@@ -149,7 +152,7 @@ mod imp {
 
         #[template_callback]
         fn on_delete(&self) {
-            self.obj().confirm_delete_selected();
+            self.obj().delete_selected();
         }
     }
 
@@ -215,6 +218,10 @@ mod imp {
             });
             obj.setup_search();
             obj.setup_actions();
+            obj.connect_close_request(|window| {
+                window.finalize_delete();
+                glib::Propagation::Proceed
+            });
             self.name_label.set_editable(true);
             self.name_label.connect_editing_notify(glib::clone!(
                 #[weak(rename_to = window)]
@@ -283,6 +290,13 @@ mod imp {
     impl WindowImpl for DualityWindow {}
     impl ApplicationWindowImpl for DualityWindow {}
     impl AdwApplicationWindowImpl for DualityWindow {}
+}
+
+/// A delete that is waiting for its Undo toast to expire.
+pub struct PendingDelete {
+    object: PairObject,
+    position: u32,
+    toast: adw::Toast,
 }
 
 glib::wrapper! {
@@ -370,7 +384,7 @@ impl DualityWindow {
             .activate(|window: &Self, _, _| window.apply_selected())
             .build();
         let delete = gio::ActionEntry::builder("delete")
-            .activate(|window: &Self, _, _| window.confirm_delete_selected())
+            .activate(|window: &Self, _, _| window.delete_selected())
             .build();
         self.add_action_entries([new_pair, search, apply, delete]);
     }
@@ -563,6 +577,7 @@ impl DualityWindow {
                 Ok(pair) => {
                     imp.subtitle_label.set_label(&subtitle(&pair));
                     object.set_pair(pair);
+                    imp.filter.changed(gtk::FilterChange::Different);
                     self.sync_settings();
                 }
                 Err(err) => self.toast(&err.to_string()),
@@ -754,80 +769,123 @@ impl DualityWindow {
         let (Some(pair), Some(library)) = (self.selected_pair(), self.imp().library.get()) else {
             return;
         };
-        let result = GSettingsBackend::new()
-            .map_err(|err| err.to_string())
-            .and_then(|backend| {
-                library
-                    .apply(&pair.id(), &backend)
-                    .map_err(|err| err.to_string())
-            });
-        match result {
-            Ok(()) => {
-                let store = &self.imp().store;
-                for i in 0..store.n_items() {
-                    if let Some(other) = store.item(i).and_downcast::<PairObject>() {
-                        other.set_applied(other == pair);
-                    }
-                }
-                self.toast(&format!("Wallpaper set to \"{}\"", pair.name()));
+        let backend = match GSettingsBackend::new() {
+            Ok(backend) => backend,
+            Err(err) => {
+                self.toast(&err.to_string());
+                return;
             }
-            Err(err) => self.toast(&err),
+        };
+        let old = backend.current_uris().ok();
+        if let Err(err) = library.apply(&pair.id(), &backend) {
+            self.toast(&err.to_string());
+            return;
         }
+        let store = &self.imp().store;
+        for i in 0..store.n_items() {
+            if let Some(other) = store.item(i).and_downcast::<PairObject>() {
+                other.set_applied(other == pair);
+            }
+        }
+        let toast = adw::Toast::new(&format!("Wallpaper set to \"{}\"", pair.name()));
+        if let Some((light, dark)) = old {
+            toast.set_button_label(Some("Undo"));
+            let window = self.clone();
+            toast.connect_button_clicked(move |_| match backend.set_uris(&light, &dark) {
+                Ok(()) => window.refresh_applied(),
+                Err(err) => window.toast(&err.to_string()),
+            });
+        }
+        self.imp().toast_overlay.add_toast(toast);
     }
 
-    fn confirm_delete_selected(&self) {
+    /// Hides the selected pair and offers Undo; the files go once the toast expires.
+    fn delete_selected(&self) {
         let Some(pair) = self.selected_pair() else {
             return;
         };
-        let name = pair.name();
-        let (body, delete_label) = if pair.applied() {
-            (
-                "This pair is your current wallpaper. Deleting it will leave GNOME pointing at missing files.",
-                "Delete Anyway",
-            )
-        } else {
-            (
-                "Its images will be removed from Duality\u{2019}s library.",
-                "Delete",
-            )
-        };
-        let dialog = adw::AlertDialog::new(Some(&format!("Delete \"{name}\"?")), Some(body));
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("delete", delete_label);
-        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
-        dialog.set_default_response(Some("cancel"));
-        dialog.set_close_response("cancel");
-        let window = self.clone();
-        dialog.connect_response(None, move |_, response| {
-            if response == "delete" {
-                window.delete_pair(&pair);
-            }
-        });
-        dialog.present(Some(self));
-    }
-
-    fn delete_pair(&self, pair: &PairObject) {
         let imp = self.imp();
-        let Some(library) = imp.library.get() else {
+        // Only one pending delete at a time.
+        self.finalize_delete();
+        let Some(position) = imp.store.find(&pair) else {
             return;
         };
-        let id = pair.id();
-        if let Err(err) = library.remove(&id) {
-            self.toast(&err.to_string());
-            // A partial remove may have changed what shows in Settings.
-            self.sync_settings();
-            return;
-        }
         if let Some(selection) = imp.selection.get() {
             selection.set_selected(gtk::INVALID_LIST_POSITION);
         }
-        if let Some(position) = imp.store.find(pair) {
-            imp.store.remove(position);
+        imp.store.remove(position);
+        self.update_page();
+        let toast = adw::Toast::builder()
+            .title(format!("\"{}\" deleted", pair.name()))
+            .button_label("Undo")
+            .timeout(5)
+            .build();
+        toast.connect_button_clicked(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |_| window.undo_delete()
+        ));
+        toast.connect_dismissed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |toast| {
+                let is_pending = window
+                    .imp()
+                    .pending_delete
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|pending| &pending.toast == toast);
+                if is_pending {
+                    window.finalize_delete();
+                }
+            }
+        ));
+        imp.pending_delete.replace(Some(PendingDelete {
+            object: pair,
+            position,
+            toast: toast.clone(),
+        }));
+        imp.toast_overlay.add_toast(toast);
+    }
+
+    /// Puts the pending delete back where it was and selects it.
+    fn undo_delete(&self) {
+        let imp = self.imp();
+        let Some(pending) = imp.pending_delete.take() else {
+            return;
+        };
+        let id = pending.object.id();
+        let exists = (0..imp.store.n_items()).any(|i| {
+            imp.store
+                .item(i)
+                .and_downcast::<PairObject>()
+                .is_some_and(|other| other.id() == id)
+        });
+        if !exists {
+            let position = pending.position.min(imp.store.n_items());
+            imp.store.insert(position, &pending.object);
+            self.update_page();
+        }
+        self.select_id(&id);
+    }
+
+    /// Removes the pending delete's files. Does nothing if none is pending.
+    fn finalize_delete(&self) {
+        let imp = self.imp();
+        let Some(pending) = imp.pending_delete.take() else {
+            return;
+        };
+        pending.toast.dismiss();
+        let Some(library) = imp.library.get() else {
+            return;
+        };
+        let id = pending.object.id();
+        if let Err(err) = library.remove(&id) {
+            self.toast(&err.to_string());
         }
         imp.cache.remove(&id);
-        self.update_page();
+        // A partial remove may have changed what shows in Settings.
         self.sync_settings();
-        self.toast(&format!("\"{}\" deleted", pair.name()));
     }
 
     fn sync_settings(&self) {
