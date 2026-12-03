@@ -85,7 +85,7 @@ impl PairObject {
 ## Tasks
 <!-- Tier: haiku | sonnet | opus -->
 1. [x] **PairObject and model** — tier: sonnet — files: `src/ui/pair_object.rs` (new), `src/ui/mod.rs`, `src/ui/window.rs` — uses: Interfaces (PairObject, Window: library, store, reload, Applied) — done when `PairObject` exists and the window holds `library`, `store` and `reload()`, which fills the store at construction (no grid UI yet; the existing slot UI stays), build, clippy and tests pass, and `timeout 4 cargo run` shows no GTK warnings.
-2. [ ] **Split thumbnail and cache** — tier: sonnet — files: `src/ui/thumbnail.rs` (new), `src/ui/mod.rs` — uses: Interfaces (thumbnail.rs) — done when `SplitThumbnail` and `ThumbnailCache` compile as specified, build and clippy pass, and a throwaway example (deleted afterwards) confirms that `load` returns textures about 400 px wide for a real JPEG and PNG.
+2. [x] **Split thumbnail and cache** — tier: sonnet — files: `src/ui/thumbnail.rs` (new), `src/ui/mod.rs` — uses: Interfaces (thumbnail.rs) — done when `SplitThumbnail` and `ThumbnailCache` compile as specified, build and clippy pass, and a throwaway example (deleted afterwards) confirms that `load` returns textures about 400 px wide for a real JPEG and PNG.
 3. [ ] **New Pair dialog** — tier: sonnet — files: `src/ui/new_pair_dialog.rs` (new), `data/resources/ui/new-pair-dialog.ui` (new), `data/resources/resources.gresource.xml`, `window.ui`, `window.rs`, `src/ui/mod.rs` — uses: Interfaces (new_pair_dialog, Window header), Design decisions (After New Pair adds) — done when:
    - the slots UI lives in the dialog and is opened by the header button;
    - the window content is the "empty" status page for now;
