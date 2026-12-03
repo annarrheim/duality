@@ -6,7 +6,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 
-use duality::core::library::Pair;
+use duality::core::library::{Library, Pair, Variant};
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
 use super::mini_desktop::MiniDesktop;
@@ -16,7 +16,8 @@ use super::pair_object::PairObject;
 use super::thumbnail::ThumbnailCache;
 
 mod imp {
-    use std::cell::{OnceCell, RefCell};
+    use std::cell::{Cell, OnceCell, RefCell};
+    use std::collections::HashSet;
 
     use adw::prelude::*;
     use adw::subclass::prelude::*;
@@ -25,7 +26,7 @@ mod imp {
     use duality::core::library::Library;
     use duality::core::wallpaper::BACKGROUND_SCHEMA;
 
-    use super::{MiniDesktop, PairCard, PairObject, ThumbnailCache};
+    use super::{MiniDesktop, PairCard, PairObject, ThumbnailCache, Variant};
 
     #[derive(gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/window.ui")]
@@ -68,6 +69,10 @@ mod imp {
         pub background: RefCell<Option<gio::Settings>>,
         /// Keeps the Apply button in sync with the selected pair's `applied` state.
         pub apply_handler: RefCell<Option<(PairObject, glib::SignalHandlerId)>>,
+        /// True while `update_pane` sets widget values, so handlers ignore them.
+        pub updating_pane: Cell<bool>,
+        /// Ids of pairs with a replace running.
+        pub replacing: RefCell<HashSet<String>>,
     }
 
     impl Default for DualityWindow {
@@ -94,6 +99,8 @@ mod imp {
                 store: gio::ListStore::new::<super::PairObject>(),
                 background: RefCell::new(None),
                 apply_handler: RefCell::new(None),
+                updating_pane: Cell::new(false),
+                replacing: RefCell::new(HashSet::new()),
             }
         }
     }
@@ -185,6 +192,31 @@ mod imp {
                     window.update_pane();
                 }
             });
+            self.name_label.set_editable(true);
+            self.name_label.connect_editing_notify(glib::clone!(
+                #[weak(rename_to = window)]
+                obj,
+                move |label| {
+                    if !label.is_editing() {
+                        window.commit_rename();
+                    }
+                }
+            ));
+            self.settings_row.connect_active_notify(glib::clone!(
+                #[weak(rename_to = window)]
+                obj,
+                move |_| window.commit_show_in_settings()
+            ));
+            self.replace_light_row.connect_activated(glib::clone!(
+                #[weak(rename_to = window)]
+                obj,
+                move |_| window.replace_selected(Variant::Light)
+            ));
+            self.replace_dark_row.connect_activated(glib::clone!(
+                #[weak(rename_to = window)]
+                obj,
+                move |_| window.replace_selected(Variant::Dark)
+            ));
             self.grid_view.set_model(Some(&selection));
             let _ = self.selection.set(selection);
             self.grid_view.set_factory(Some(&factory));
@@ -317,6 +349,13 @@ impl DualityWindow {
 
     fn update_pane(&self) {
         let imp = self.imp();
+        imp.updating_pane.set(true);
+        self.fill_pane();
+        imp.updating_pane.set(false);
+    }
+
+    fn fill_pane(&self) {
+        let imp = self.imp();
         let selected = self.selected_pair();
         imp.split_view.set_show_sidebar(selected.is_some());
         if let Some((object, handler)) = imp.apply_handler.take() {
@@ -341,6 +380,7 @@ impl DualityWindow {
         imp.dark_caption
             .set_label(&format!("Dark \u{b7} {}", pair.manifest.dark.original_name));
         imp.settings_row.set_active(pair.manifest.show_in_settings);
+        self.update_replace_rows(&object.id());
         self.update_apply_button(object.applied());
         let window = self.downgrade();
         let handler = object.connect_applied_notify(move |object| {
@@ -350,6 +390,148 @@ impl DualityWindow {
         });
         imp.apply_handler.replace(Some((object, handler)));
         self.show_textures(&pair);
+    }
+
+    fn update_replace_rows(&self, id: &str) {
+        let imp = self.imp();
+        let idle = !imp.replacing.borrow().contains(id);
+        imp.replace_light_row.set_sensitive(idle);
+        imp.replace_dark_row.set_sensitive(idle);
+    }
+
+    fn commit_rename(&self) {
+        let imp = self.imp();
+        if imp.updating_pane.get() {
+            return;
+        }
+        let (Some(object), Some(library)) = (self.selected_pair(), imp.library.get()) else {
+            return;
+        };
+        let text = imp.name_label.text();
+        let text = text.trim();
+        if !text.is_empty() && text != object.name() {
+            match library.rename(&object.id(), text) {
+                Ok(pair) => {
+                    imp.subtitle_label.set_label(&subtitle(&pair));
+                    object.set_pair(pair);
+                }
+                Err(err) => self.toast(&err.to_string()),
+            }
+        }
+        imp.name_label.set_text(&object.name());
+    }
+
+    fn commit_show_in_settings(&self) {
+        let imp = self.imp();
+        if imp.updating_pane.get() {
+            return;
+        }
+        let (Some(object), Some(library)) = (self.selected_pair(), imp.library.get()) else {
+            return;
+        };
+        let active = imp.settings_row.is_active();
+        if active == object.pair().manifest.show_in_settings {
+            return;
+        }
+        match library.set_show_in_settings(&object.id(), active) {
+            Ok(pair) => object.set_pair(pair),
+            Err(err) => {
+                self.toast(&err.to_string());
+                imp.updating_pane.set(true);
+                imp.settings_row
+                    .set_active(object.pair().manifest.show_in_settings);
+                imp.updating_pane.set(false);
+            }
+        }
+    }
+
+    fn replace_selected(&self, variant: Variant) {
+        let Some(object) = self.selected_pair() else {
+            return;
+        };
+        let id = object.id();
+        if self.imp().replacing.borrow().contains(&id) {
+            return;
+        }
+        let window = self.clone();
+        glib::spawn_future_local(async move {
+            let title = match variant {
+                Variant::Light => "Replace Light Image",
+                Variant::Dark => "Replace Dark Image",
+            };
+            let filter = gtk::FileFilter::new();
+            filter.add_mime_type("image/*");
+            filter.set_name(Some("Images"));
+            let filters = gio::ListStore::new::<gtk::FileFilter>();
+            filters.append(&filter);
+            let dialog = gtk::FileDialog::builder()
+                .title(title)
+                .filters(&filters)
+                .default_filter(&filter)
+                .build();
+            let file = match dialog.open_future(Some(&window)).await {
+                Ok(file) => file,
+                Err(err) => {
+                    if !err.matches(gtk::DialogError::Dismissed)
+                        && !err.matches(gtk::DialogError::Cancelled)
+                    {
+                        window.toast(&err.to_string());
+                    }
+                    return;
+                }
+            };
+            let Some(path) = file.path() else {
+                window.toast("Only local files are supported");
+                return;
+            };
+            window.run_replace(&object, variant, path).await;
+        });
+    }
+
+    async fn run_replace(&self, object: &PairObject, variant: Variant, path: PathBuf) {
+        let imp = self.imp();
+        let id = object.id();
+        let was_applied = object.applied();
+        imp.replacing.borrow_mut().insert(id.clone());
+        if self.selected_pair().as_ref() == Some(object) {
+            self.update_replace_rows(&id);
+        }
+        let job_id = id.clone();
+        let result = gio::spawn_blocking(move || {
+            Library::open(glib::user_data_dir().join("duality"))
+                .and_then(|library| library.replace_image(&job_id, variant, &path))
+                .map_err(|err| err.to_string())
+        })
+        .await
+        .unwrap_or_else(|_| Err("Replacing the image failed".to_owned()));
+        imp.replacing.borrow_mut().remove(&id);
+        if self.selected_pair().as_ref() == Some(object) {
+            self.update_replace_rows(&id);
+        }
+        let pair = match result {
+            Ok(pair) => pair,
+            Err(err) => {
+                self.toast(&err);
+                return;
+            }
+        };
+        object.set_pair(pair);
+        imp.cache.remove(&id);
+        if was_applied && let Some(library) = imp.library.get() {
+            let applied = GSettingsBackend::new()
+                .map_err(|err| err.to_string())
+                .and_then(|backend| library.apply(&id, &backend).map_err(|err| err.to_string()));
+            if let Err(err) = applied {
+                self.toast(&err);
+            }
+        }
+        if let Some(position) = imp.store.find(object) {
+            imp.store.items_changed(position, 1, 1);
+        }
+        if self.selected_pair().as_ref() == Some(object) {
+            self.update_pane();
+        }
+        self.toast(&format!("\"{}\" updated", object.name()));
     }
 
     fn update_apply_button(&self, applied: bool) {
