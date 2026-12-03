@@ -236,6 +236,13 @@ impl NewPairDialog {
         );
     }
 
+    /// Loads the first path into the Light slot and the second into the Dark slot.
+    pub fn prefill(&self, paths: Vec<PathBuf>) {
+        for (slot, path) in [Slot::Light, Slot::Dark].into_iter().zip(paths) {
+            self.load_preview(slot, path);
+        }
+    }
+
     /// Decodes the image off the main thread, then updates the slot.
     fn load_preview(&self, slot: Slot, path: PathBuf) {
         let this = self.clone();

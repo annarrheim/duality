@@ -18,13 +18,16 @@ const APP_NAME: &str = "Duality";
 const WEBSITE: &str = "https://github.com/annarrheim/duality";
 const DEVELOPER: &str = "Anler Hernández Peral";
 
-/// Builds the application and runs it. GTK never sees the process arguments,
-/// because those belong to the CLI (stage 08).
+/// Builds the application and runs it with the real process arguments. Files
+/// given on the command line or by the desktop arrive through `open`.
 pub fn run() -> glib::ExitCode {
     gio::resources_register_include!("duality.gresource")
         .expect("the GResource bundle is compiled into the binary");
 
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    let app = adw::Application::builder()
+        .application_id(APP_ID)
+        .flags(gio::ApplicationFlags::HANDLES_OPEN)
+        .build();
     app.connect_startup(setup_actions);
     app.connect_activate(|app| {
         let window = app
@@ -32,7 +35,15 @@ pub fn run() -> glib::ExitCode {
             .unwrap_or_else(|| DualityWindow::new(app).upcast());
         window.present();
     });
-    app.run_with_args::<&str>(&[])
+    app.connect_open(|app, files, _| {
+        let window = app
+            .active_window()
+            .and_downcast::<DualityWindow>()
+            .unwrap_or_else(|| DualityWindow::new(app));
+        window.present();
+        window.open_files(files);
+    });
+    app.run()
 }
 
 fn setup_actions(app: &adw::Application) {

@@ -91,7 +91,7 @@ DBusActivatable=false
 ## Tasks
 1. [x] **Icons**: tier: sonnet. Files: the two icon SVGs. Uses: Interfaces (Icon). Done when both files are valid SVG (`xmllint --noout`) and render (`gdk-pixbuf` loads them).
 2. [x] **Desktop and metainfo files, cargo-deb config and build script**: tier: haiku. Files: `data/io.github.annarrheim.Duality.desktop`, `data/io.github.annarrheim.Duality.metainfo.xml`, `Cargo.toml` (`[package.metadata.deb]` as in Scope), `scripts/build-deb.sh`. Uses: Scope, Interfaces (Desktop file, Metainfo). Done when `desktop-file-validate` and `appstreamcli validate --no-net` pass.
-3. [ ] **Open handler**: tier: sonnet. Files: `src/main.rs`, `src/ui/mod.rs`, `src/ui/window.rs`, `src/ui/new_pair_dialog.rs`. Uses: Interfaces (Open handling). Done when build, fmt, clippy and test pass.
+3. [x] **Open handler**: tier: sonnet. Files: `src/main.rs`, `src/ui/mod.rs`, `src/ui/window.rs`, `src/ui/new_pair_dialog.rs`. Uses: Interfaces (Open handling). Done when build, fmt, clippy and test pass.
 
 ## Acceptance criteria
 - `scripts/build-deb.sh` produces `target/debian/duality_<ver>_amd64.deb`

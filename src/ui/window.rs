@@ -115,15 +115,7 @@ mod imp {
     impl DualityWindow {
         #[template_callback]
         fn on_new_pair(&self) {
-            let window = self.obj();
-            let dialog = super::NewPairDialog::new(&window);
-            let target = window.clone();
-            dialog.connect_pair_added(move |_, id| {
-                target.reload();
-                target.select_id(id);
-                target.sync_settings();
-            });
-            dialog.present(Some(&*window));
+            self.obj().show_new_pair_dialog();
         }
 
         #[template_callback]
@@ -314,6 +306,37 @@ fn subtitle(pair: &Pair) -> String {
 impl DualityWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
+    }
+
+    /// Creates and presents the New Pair dialog, as the + button does.
+    fn show_new_pair_dialog(&self) -> NewPairDialog {
+        let dialog = NewPairDialog::new(self);
+        let target = self.clone();
+        dialog.connect_pair_added(move |_, id| {
+            target.reload();
+            target.select_id(id);
+            target.sync_settings();
+        });
+        dialog.present(Some(self));
+        dialog
+    }
+
+    /// Handles files passed by the desktop: opens the New Pair dialog prefilled with them.
+    pub fn open_files(&self, files: &[gio::File]) {
+        match files.len() {
+            0 => return,
+            1 | 2 => {}
+            _ => {
+                self.toast("Open one or two images");
+                return;
+            }
+        }
+        let paths: Option<Vec<PathBuf>> = files.iter().map(gio::File::path).collect();
+        let Some(paths) = paths else {
+            self.toast("Only local files are supported");
+            return;
+        };
+        self.show_new_pair_dialog().prefill(paths);
     }
 
     /// Rebuilds the store from the library, newest first.
