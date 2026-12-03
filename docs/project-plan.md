@@ -155,7 +155,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Acceptance criteria:**
   - [ ] "Apply after adding" off adds the pair without applying it
   - [ ] A rename survives a restart. Replacing the dark image of the applied pair shows the new image at once in dark mode.
-  - [ ] Usable at 360 px wide
+  - [ ] Minimum window size 720×500 with gallery and pane side by side (changed from "usable at 360 px")
 - **Estimate:** M · 5–8 d
 
 ### S06 — Drag and drop

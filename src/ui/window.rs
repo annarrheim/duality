@@ -73,7 +73,6 @@ mod imp {
         pub apply_handler: RefCell<Option<(PairObject, glib::SignalHandlerId)>>,
         /// True while `update_pane` sets widget values, so handlers ignore them.
         pub updating_pane: Cell<bool>,
-        pub collapsing: Cell<bool>,
         pub editing_object: RefCell<Option<PairObject>>,
         /// Ids of pairs with a replace running.
         pub replacing: RefCell<HashSet<String>>,
@@ -105,7 +104,6 @@ mod imp {
                 background: RefCell::new(None),
                 apply_handler: RefCell::new(None),
                 updating_pane: Cell::new(false),
-                collapsing: Cell::new(false),
                 editing_object: RefCell::new(None),
                 replacing: RefCell::new(HashSet::new()),
             }
@@ -160,10 +158,6 @@ mod imp {
     }
 
     impl ObjectImpl for DualityWindow {
-        #[allow(
-            clippy::too_many_lines,
-            reason = "signal wiring for the template widgets is intentionally in one place"
-        )]
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
@@ -238,31 +232,6 @@ mod imp {
             ));
             self.grid_view.set_model(Some(&selection));
             let _ = self.selection.set(selection);
-            // Hiding the sidebar while collapsed (click outside or Escape) clears the selection.
-            self.split_view.connect_show_sidebar_notify(glib::clone!(
-                #[weak(rename_to = window)]
-                obj,
-                move |split_view| {
-                    if !window.imp().collapsing.get()
-                        && !split_view.shows_sidebar()
-                        && split_view.is_collapsed()
-                        && let Some(selection) = window.imp().selection.get()
-                    {
-                        selection.set_selected(gtk::INVALID_LIST_POSITION);
-                    }
-                }
-            ));
-            // Collapsing or expanding toggles the sidebar by itself: keep the selection.
-            self.split_view.connect_collapsed_notify(glib::clone!(
-                #[weak(rename_to = window)]
-                obj,
-                move |split_view| {
-                    let imp = window.imp();
-                    imp.collapsing.set(true);
-                    split_view.set_show_sidebar(window.selected_pair().is_some());
-                    imp.collapsing.set(false);
-                }
-            ));
             self.grid_view.set_factory(Some(&factory));
             // gio::Settings::new aborts when the schema is missing, so check first.
             let schema = gio::SettingsSchemaSource::default()

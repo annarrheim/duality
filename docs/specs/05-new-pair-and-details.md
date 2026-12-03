@@ -89,7 +89,7 @@ On an error, clean up anything already written for the new file as best effort. 
   3. two `MiniDesktop`s side by side, each with a caption below: `"Light · {original_name}"` and `"Dark · {original_name}"`. Their textures come from the `ThumbnailCache`;
   4. an `AdwPreferencesGroup` with an `AdwSwitchRow` "Show in GNOME Settings", plus two activatable `AdwActionRow`s, "Replace light image…" and "Replace dark image…", each with a `document-open-symbolic` suffix;
   5. buttons: **Apply** (`suggested-action`, `pill`), which reads "Applied" with `object-select-symbolic` and is insensitive while the pair is applied; **Export** (insensitive, tooltip "Coming soon"); **Delete** (`destructive-action`).
-- **Breakpoint:** an `AdwBreakpoint` with `max-width: 600sp` sets the split view's `collapsed` to true. When collapsed, hiding the sidebar by clicking outside or pressing Escape clears the selection.
+- **Breakpoint:** dropped on 2026-12-03 (see Decisions). The window's minimum size is 720×500 instead.
 
 ## Design decisions
 | Decision | Chosen | Rejected | Why |
@@ -127,9 +127,10 @@ On an error, clean up anything already written for the new file as best effort. 
 - Create a pair with a custom name and "Apply after adding" off, and it's added but not applied
 - Rename a pair, restart, and the new name is kept
 - Replace the dark image of the applied pair, and switching to dark mode shows the new image immediately
-- The window looks reasonable at 360 px wide: the side pane collapses into an overlay using `adw::Breakpoint`
+- The window has a minimum size of 720×500, at which the gallery and the side pane both fit side by side, with no overlay (changed 2026-12-03, see Decisions)
 
 ## Decisions
+- **Minimum window size instead of an overlay** (2026-12-03, user decision). Found by hand: at narrow widths the overlaid pane hid the pairs. The window now has a minimum size of 720×500, and the 600sp breakpoint and its collapse handling were removed. This replaces the original 360 px acceptance criterion.
 - **Apply after adding** stays in the dialog, on by default.
 - **Show in GNOME Settings** is on by default for new pairs.
 
@@ -141,3 +142,6 @@ On an error, clean up anything already written for the new file as best effort. 
   - Add to Library stays insensitive while an add runs;
   - texture loads apply only if the pair's image files are unchanged, which avoids stale thumbnails after a replace;
   - a pending rename is committed to the pair being edited before the pane switches pairs.
+- 2026-12-03: found by hand:
+  - the Apply button showed a missing-image icon, because `AdwButtonContent` was given an empty icon name. It's now a `GtkImage` that is visible only when applied, plus a label;
+  - the pane covered the pairs on narrow windows. Replaced the breakpoint with a 720×500 minimum window size.
