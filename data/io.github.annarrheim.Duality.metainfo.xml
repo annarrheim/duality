@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.annarrheim.Duality</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Duality</name>
+  <summary>Light and dark wallpaper pairs that follow the system style</summary>
+  <description>
+    <p>Duality lets you pick two images from disk, save them as a light and dark wallpaper pair, and apply the pair. GNOME then switches between the light and dark wallpaper by itself, following the system style.</p>
+    <p>Saved pairs can be listed in Settings › Appearance. Images can also be added by drag and drop from Files.</p>
+  </description>
+  <developer id="io.github.annarrheim">
+    <name>Anler Hernández Peral</name>
+  </developer>
+  <launchable type="desktop-id">io.github.annarrheim.Duality.desktop</launchable>
+  <url type="homepage">https://github.com/annarrheim/duality</url>
+  <provides>
+    <binary>duality</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-04">
+      <description>
+        <p>First release: create, apply and manage light and dark wallpaper pairs.</p>
+      </description>
+    </release>
+  </releases>
+  <requires>
+    <display_length compare="ge">720</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/annarrheim/duality/main/docs/screenshots/library-light.png</image>
+      <caption>Your library of wallpaper pairs</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/annarrheim/duality/main/docs/screenshots/new-pair-dark.png</image>
+      <caption>Creating a new pair</caption>
+    </screenshot>
+  </screenshots>
+</component>

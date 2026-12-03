@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Duality
+Comment=Light and dark wallpaper pairs that follow the system style
+Exec=duality %F
+Icon=io.github.annarrheim.Duality
+Terminal=false
+Type=Application
+Categories=GTK;GNOME;Settings;DesktopSettings;
+Keywords=wallpaper;background;dark;light;
+MimeType=image/jpeg;image/png;image/webp;image/heif;image/heic;image/jxl;image/tiff;image/bmp;image/svg+xml;
+StartupNotify=true
+DBusActivatable=false
