@@ -33,10 +33,92 @@ In the window, pick a **light** image and a **dark** image and click **Apply**. 
 - Leave `picture-options` alone. Fit modes are out of scope for v1.
 - Accepted formats: whatever GTK's image loaders can open. The file dialog filters by the `image/*` MIME type.
 
+## Interfaces (pinned for implementation)
+New dependencies in `Cargo.toml` `[dependencies]`: `gio = "0.22"` (the same version gtk4 0.11 uses) and `thiserror = "2"`. Also add `[dev-dependencies]` `tempfile = "3"`.
+
+`src/lib.rs` gets `pub mod core;`. Inside the crate, refer to it as `crate::core`, because a bare `core::` is ambiguous with the standard `core` crate.
+
+`src/core/mod.rs` (new) contains `pub mod wallpaper;`.
+
+`src/core/wallpaper.rs` (new):
+```rust
+pub const BACKGROUND_SCHEMA: &str = "org.gnome.desktop.background";
+
+#[derive(Debug, thiserror::Error)]
+pub enum WallpaperError {
+    #[error("image not found: {0}")]            ImageNotFound(PathBuf),   // !path.is_file()
+    #[error("GSettings schema {0} is not installed")] SchemaMissing(&'static str),
+    #[error("could not write wallpaper settings: {0}")] Write(String),
+}
+pub type Result<T, E = WallpaperError> = std::result::Result<T, E>;
+
+/// `file://` URI for a path; percent-encodes spaces and non-ASCII. Uses `gio::File::for_path(p).uri()`.
+pub fn path_to_uri(path: &Path) -> String;
+/// Inverse; `None` for empty strings and non-`file://` URIs. Uses `gio::File::for_uri(u).path()`.
+pub fn uri_to_path(uri: &str) -> Option<PathBuf>;
+
+pub trait WallpaperBackend {
+    fn apply(&self, light: &Path, dark: &Path) -> Result<()>;
+    fn current(&self) -> Result<(Option<PathBuf>, Option<PathBuf>)>;
+}
+
+pub struct GSettingsBackend { settings: gio::Settings }
+impl GSettingsBackend {
+    /// Looks the schema up with `gio::SettingsSchemaSource::default()` first, because
+    /// `gio::Settings::new` aborts when the schema is missing. Returns `SchemaMissing` instead.
+    pub fn new() -> Result<Self>;
+}
+
+#[derive(Default)]
+pub struct MemoryBackend { /* RefCell<(Option<PathBuf>, Option<PathBuf>)>, fail: bool */ }
+impl MemoryBackend {
+    pub fn new() -> Self;
+    /// A backend whose `apply` always returns `Write("simulated failure")`. Used for error-path tests.
+    pub fn failing() -> Self;
+}
+```
+
+**Behaviour of `apply`, for both backends:**
+1. If either path is not an existing file, return `ImageNotFound(path)`, checking light first. Nothing is written.
+2. `GSettingsBackend`:
+   - call `settings.delay()`;
+   - `set_string("picture-uri", light_uri)` and `set_string("picture-uri-dark", dark_uri)`;
+   - on any error, call `settings.revert()` and return `Write(err.to_string())`;
+   - otherwise call `settings.apply()`;
+   - never touch `picture-options`.
+3. `MemoryBackend` stores both paths, or fails if it was built with `failing()`.
+
+**`current()`:** reads both keys and maps them through `uri_to_path`.
+
+## Design decisions
+| Decision | Chosen | Why |
+|---|---|---|
+| Where the slots live in S02 | They replace the "No wallpaper pairs yet" status page as the window content. S04 moves them into the New Pair dialog and brings the empty state back. | There is no library yet, so the empty state would be misleading |
+| Backend lifetime in the UI | Create `GSettingsBackend::new()` on each Apply click, and show an error toast if that fails | Trivial cost. No startup failure mode. |
+| Decoding previews | `gio::spawn_blocking` + `gdk::Texture::from_file`, with the texture set on the `gtk::Picture` back on the main thread | `AGENTS.md`: never decode on the main loop |
+| Error text | Toast with `"Couldn't open {file name}"` for preview failures, and `err.to_string()` of `WallpaperError` for Apply failures | One source of wording, in core |
+
 ## Tasks
-- [ ] Add `WallpaperBackend`, `GSettingsBackend` and `MemoryBackend`, with unit tests for the URI conversion and the error paths
-- [ ] Build the slots, file dialogs and Apply button in the window
-- [ ] Add an `adw::ToastOverlay` to the window for feedback
+<!-- Tier: haiku | sonnet | opus -->
+1. [ ] **Wallpaper backend in core** — tier: sonnet — files: `Cargo.toml`, `src/lib.rs`, `src/core/mod.rs` (new), `src/core/wallpaper.rs` (new) — uses: Interfaces — done when the unit tests in `wallpaper.rs` pass. They cover:
+   - `path_to_uri` with spaces and accents (`/tmp/a b/á.jpg` → `file:///tmp/a%20b/%C3%A1.jpg`), with a round trip through `uri_to_path`;
+   - `uri_to_path("")` is `None`, and an `http://` URI is `None`;
+   - `MemoryBackend` apply then current;
+   - `apply` with a missing light file and with a missing dark file returns `ImageNotFound`;
+   - `MemoryBackend::failing()` returns `Write`.
+
+   Tests use `tempfile` for real files and never construct `GSettingsBackend`.
+2. [ ] **Toast overlay** — tier: haiku — files: `data/resources/ui/window.ui`, `src/ui/window.rs` — done when:
+   - an `AdwToastOverlay` with `id="toast_overlay"` wraps the `AdwToolbarView`'s content and is bound as a `#[template_child]`;
+   - `DualityWindow` has `pub fn toast(&self, message: &str)`, which adds an `adw::Toast`;
+   - build and clippy pass.
+3. [ ] **Slots and Apply** — tier: sonnet — files: `data/resources/ui/window.ui`, `src/ui/window.rs` (and a new `src/ui/slot.rs` if useful) — uses: Scope, Design notes, Design decisions, Interfaces — done when the window content inside the toast overlay is:
+   - two slots side by side, labelled "Light" and "Dark", each with a `gtk::Picture` (about 240×135, `ContentFit::Cover`) and a **Choose…** button;
+   - the button opens a `gtk::FileDialog` filtered to the `image/*` MIME type;
+   - **Apply** (`suggested-action`) is sensitive only when both slots hold a path;
+   - Apply calls `GSettingsBackend::new()?.apply(light, dark)`, then shows "Wallpaper applied", or the error text as a toast;
+   - a cancelled dialog changes nothing;
+   - build, clippy and tests pass, and the app runs with no GTK warnings.
 
 ## Acceptance criteria
 - Choose two images, click Apply, and the wallpaper changes
