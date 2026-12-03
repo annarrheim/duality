@@ -37,6 +37,10 @@ mod imp {
         #[template_child]
         pub stack: TemplateChild<gtk::Stack>,
         #[template_child]
+        pub search_bar: TemplateChild<gtk::SearchBar>,
+        #[template_child]
+        pub search_entry: TemplateChild<gtk::SearchEntry>,
+        #[template_child]
         pub grid_view: TemplateChild<gtk::GridView>,
         #[template_child]
         pub split_view: TemplateChild<adw::OverlaySplitView>,
@@ -65,6 +69,7 @@ mod imp {
         #[template_child]
         pub apply_label: TemplateChild<gtk::Label>,
         pub selection: OnceCell<gtk::SingleSelection>,
+        pub filter: gtk::StringFilter,
         pub cache: ThumbnailCache,
         pub library: OnceCell<Library>,
         pub store: gio::ListStore,
@@ -86,6 +91,8 @@ mod imp {
             Self {
                 toast_overlay: TemplateChild::default(),
                 stack: TemplateChild::default(),
+                search_bar: TemplateChild::default(),
+                search_entry: TemplateChild::default(),
                 grid_view: TemplateChild::default(),
                 split_view: TemplateChild::default(),
                 name_label: TemplateChild::default(),
@@ -101,6 +108,15 @@ mod imp {
                 apply_icon: TemplateChild::default(),
                 apply_label: TemplateChild::default(),
                 selection: OnceCell::new(),
+                filter: gtk::StringFilter::builder()
+                    .match_mode(gtk::StringFilterMatchMode::Substring)
+                    .ignore_case(true)
+                    .expression(gtk::PropertyExpression::new(
+                        super::PairObject::static_type(),
+                        None::<gtk::Expression>,
+                        "name",
+                    ))
+                    .build(),
                 cache: ThumbnailCache::new(),
                 library: OnceCell::new(),
                 store: gio::ListStore::new::<super::PairObject>(),
@@ -155,10 +171,13 @@ mod imp {
     }
 
     impl ObjectImpl for DualityWindow {
+        #[allow(clippy::too_many_lines)] // one-time widget wiring
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
-            let selection = gtk::SingleSelection::new(Some(self.store.clone()));
+            let filtered =
+                gtk::FilterListModel::new(Some(self.store.clone()), Some(self.filter.clone()));
+            let selection = gtk::SingleSelection::new(Some(filtered));
             selection.set_autoselect(false);
             selection.set_can_unselect(true);
             let factory = gtk::SignalListItemFactory::new();
@@ -194,6 +213,8 @@ mod imp {
                     window.update_pane();
                 }
             });
+            obj.setup_search();
+            obj.setup_actions();
             self.name_label.set_editable(true);
             self.name_label.connect_editing_notify(glib::clone!(
                 #[weak(rename_to = window)]
@@ -309,6 +330,67 @@ fn subtitle(pair: &Pair) -> String {
 impl DualityWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
+    }
+
+    fn setup_search(&self) {
+        let imp = self.imp();
+        imp.search_bar.set_key_capture_widget(Some(self));
+        imp.search_bar.connect_entry(&*imp.search_entry);
+        imp.search_entry.connect_search_changed(glib::clone!(
+            #[weak(rename_to = window)]
+            self,
+            move |entry| window.imp().filter.set_search(Some(&entry.text()))
+        ));
+        imp.search_bar
+            .connect_search_mode_enabled_notify(glib::clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |bar| {
+                    if !bar.is_search_mode() {
+                        window.imp().search_entry.set_text("");
+                    }
+                }
+            ));
+    }
+
+    fn setup_actions(&self) {
+        self.connect_focus_widget_notify(Self::update_text_actions);
+        let new_pair = gio::ActionEntry::builder("new-pair")
+            .activate(|window: &Self, _, _| {
+                window.show_new_pair_dialog();
+            })
+            .build();
+        let search = gio::ActionEntry::builder("search")
+            .activate(|window: &Self, _, _| {
+                let bar = &window.imp().search_bar;
+                bar.set_search_mode(!bar.is_search_mode());
+            })
+            .build();
+        let apply = gio::ActionEntry::builder("apply")
+            .activate(|window: &Self, _, _| window.apply_selected())
+            .build();
+        let delete = gio::ActionEntry::builder("delete")
+            .activate(|window: &Self, _, _| window.confirm_delete_selected())
+            .build();
+        self.add_action_entries([new_pair, search, apply, delete]);
+    }
+
+    /// Enter and Delete belong to a focused text field, so the actions are off meanwhile.
+    fn update_text_actions(&self) {
+        let mut widget = gtk::prelude::GtkWindowExt::focus(self);
+        let mut typing = false;
+        while let Some(w) = widget {
+            if w.is::<gtk::Editable>() {
+                typing = true;
+                break;
+            }
+            widget = w.parent();
+        }
+        for name in ["apply", "delete"] {
+            if let Some(action) = self.lookup_action(name).and_downcast::<gio::SimpleAction>() {
+                action.set_enabled(!typing);
+            }
+        }
     }
 
     /// Creates and presents the New Pair dialog, as the + button does,
@@ -647,12 +729,22 @@ impl DualityWindow {
         let Some(selection) = imp.selection.get() else {
             return;
         };
-        let position = (0..imp.store.n_items()).find(|&i| {
-            imp.store
-                .item(i)
-                .and_downcast::<PairObject>()
-                .is_some_and(|pair| pair.id() == id)
-        });
+        let find = || {
+            (0..selection.n_items()).find(|&i| {
+                selection
+                    .item(i)
+                    .and_downcast::<PairObject>()
+                    .is_some_and(|pair| pair.id() == id)
+            })
+        };
+        let mut position = find();
+        if position.is_none() {
+            // A filter is hiding the pair, so show everything again.
+            imp.search_bar.set_search_mode(false);
+            imp.search_entry.set_text("");
+            imp.filter.set_search(None);
+            position = find();
+        }
         if let Some(position) = position {
             selection.set_selected(position);
         }

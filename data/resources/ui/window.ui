@@ -20,6 +20,13 @@
               </object>
             </child>
             <child type="end">
+              <object class="GtkToggleButton">
+                <property name="icon-name">system-search-symbolic</property>
+                <property name="tooltip-text" translatable="yes">Search</property>
+                <property name="active" bind-source="search_bar" bind-property="search-mode-enabled" bind-flags="sync-create|bidirectional"/>
+              </object>
+            </child>
+            <child type="end">
               <object class="GtkMenuButton">
                 <property name="primary">True</property>
                 <property name="icon-name">open-menu-symbolic</property>
@@ -27,6 +34,16 @@
                 <property name="menu-model">primary_menu</property>
               </object>
             </child>
+          </object>
+        </child>
+        <child type="top">
+          <object class="GtkSearchBar" id="search_bar">
+            <property name="child">
+              <object class="GtkSearchEntry" id="search_entry">
+                <property name="hexpand">True</property>
+                <property name="placeholder-text" translatable="yes">Search pairs</property>
+              </object>
+            </property>
           </object>
         </child>
         <property name="content">

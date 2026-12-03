@@ -56,6 +56,10 @@ fn setup_actions(app: &adw::Application) {
     app.add_action_entries([quit, about]);
 
     app.set_accels_for_action("app.quit", &["<Control>q"]);
+    app.set_accels_for_action("win.new-pair", &["<Control>n"]);
+    app.set_accels_for_action("win.search", &["<Control>f"]);
+    app.set_accels_for_action("win.apply", &["Return", "KP_Enter"]);
+    app.set_accels_for_action("win.delete", &["Delete"]);
     app.set_accels_for_action("window.close", &["<Control>w"]);
 }
 
