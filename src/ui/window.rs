@@ -33,6 +33,8 @@ mod imp {
         pub apply_button: TemplateChild<gtk::Button>,
         pub light_path: RefCell<Option<PathBuf>>,
         pub dark_path: RefCell<Option<PathBuf>>,
+        pub light_pending: RefCell<Option<PathBuf>>,
+        pub dark_pending: RefCell<Option<PathBuf>>,
     }
 
     #[gtk::template_callbacks]
@@ -112,8 +114,19 @@ impl DualityWindow {
 
         let window = self.clone();
         dialog.open(Some(self), gio::Cancellable::NONE, move |result| {
-            // A cancelled or failed dialog changes nothing.
-            let Some(path) = result.ok().and_then(|file| file.path()) else {
+            let file = match result {
+                Ok(file) => file,
+                Err(err) => {
+                    let cancelled = err.matches(gtk::DialogError::Dismissed)
+                        || err.matches(gtk::DialogError::Cancelled);
+                    if !cancelled {
+                        window.toast(&format!("Couldn't open file chooser: {err}"));
+                    }
+                    return;
+                }
+            };
+            let Some(path) = file.path() else {
+                window.toast("Only local files are supported");
                 return;
             };
             window.load_preview(slot, path);
@@ -123,12 +136,26 @@ impl DualityWindow {
     /// Decodes the image off the main thread, then updates the slot.
     fn load_preview(&self, slot: Slot, path: PathBuf) {
         let window = self.clone();
+        match slot {
+            Slot::Light => *self.imp().light_pending.borrow_mut() = Some(path.clone()),
+            Slot::Dark => *self.imp().dark_pending.borrow_mut() = Some(path.clone()),
+        }
         glib::spawn_future_local(async move {
             let decode_path = path.clone();
             let texture = gio::spawn_blocking(move || {
                 gdk::Texture::from_file(&gio::File::for_path(&decode_path))
             })
             .await;
+            // Drop stale results: the slot's pending path must still be the one we decoded.
+            let imp = window.imp();
+            let pending = match slot {
+                Slot::Light => &imp.light_pending,
+                Slot::Dark => &imp.dark_pending,
+            };
+            if pending.borrow().as_ref() != Some(&path) {
+                return;
+            }
+            pending.take();
             if let Ok(Ok(texture)) = texture {
                 window.set_slot(slot, path, &texture);
             } else {

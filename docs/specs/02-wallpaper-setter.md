@@ -129,3 +129,10 @@ impl MemoryBackend {
 
 ## Open questions
 None.
+
+## Changelog
+- 2026-12-03: review fixes:
+  - `apply` returns `Write` for locked keys, because `delay()` skips the per-key writability check;
+  - non-local files and dialog errors show toasts;
+  - stale preview decodes are dropped through a pending path per slot, so a failed decode never changes the committed path.
+- 2026-12-03: `GSettingsBackend::apply` calls `gio::Settings::sync()` after `apply()`, so short-lived processes (the S08 CLI) don't exit before dconf writes. Accepted: it adds a brief blocking moment on Apply.

@@ -89,6 +89,13 @@ impl GSettingsBackend {
 impl WallpaperBackend for GSettingsBackend {
     fn apply(&self, light: &Path, dark: &Path) -> Result<()> {
         check_files(light, dark)?;
+        for key in [KEY_LIGHT, KEY_DARK] {
+            if !self.settings.is_writable(key) {
+                return Err(WallpaperError::Write(format!(
+                    "the {key} setting is locked"
+                )));
+            }
+        }
         self.settings.delay();
         let result = self
             .settings
