@@ -104,7 +104,7 @@ On an error, clean up anything already written for the new file as best effort. 
 
 ## Tasks
 <!-- Tier: haiku | sonnet | opus -->
-1. [ ] **Core: rename, show-in-settings, replace, disk size** — tier: sonnet — files: `src/core/library.rs` — uses: Interfaces (Core) — done when the new API exists and these tests pass on a `TempDir`:
+1. [x] **Core: rename, show-in-settings, replace, disk size** — tier: sonnet — files: `src/core/library.rs` — uses: Interfaces (Core) — done when the new API exists and these tests pass on a `TempDir`:
    - rename persists after reopening the library;
    - an empty name gives `EmptyName`;
    - `set_show_in_settings(false)` persists;

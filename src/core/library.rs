@@ -30,6 +30,8 @@ pub enum LibraryError {
     NotFound(String),
     #[error("image not found: {0}")]
     ImageNotFound(PathBuf),
+    #[error("the name can't be empty")]
+    EmptyName,
     #[error(transparent)]
     Wallpaper(#[from] WallpaperError),
 }
@@ -88,6 +90,23 @@ impl Manifest {
     }
 }
 
+/// Which of the two images of a pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Variant {
+    Light,
+    Dark,
+}
+
+impl Variant {
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+}
+
 /// A stored pair: its manifest and the folder it lives in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pair {
@@ -114,6 +133,21 @@ impl Pair {
     #[must_use]
     pub fn dark_path(&self) -> PathBuf {
         self.dir.join(&self.manifest.dark.file)
+    }
+
+    /// Sum of the sizes of the regular files in `dir`.
+    ///
+    /// # Errors
+    /// Any I/O error from reading the folder.
+    pub fn disk_size(&self) -> std::io::Result<u64> {
+        let mut total = 0;
+        for entry in fs::read_dir(&self.dir)? {
+            let meta = entry?.metadata()?;
+            if meta.is_file() {
+                total += meta.len();
+            }
+        }
+        Ok(total)
     }
 }
 
@@ -324,6 +358,91 @@ impl Library {
         let dir = pairs_dir.join(id);
         fs::rename(tmp, &dir).map_err(io_err(&dir))?;
         Ok(Pair { manifest, dir })
+    }
+
+    /// Writes the manifest atomically: a temporary file, then a rename over `manifest.json`.
+    fn write_manifest(dir: &Path, manifest: &Manifest) -> Result<()> {
+        let tmp = dir.join(".manifest.json.tmp");
+        let dest = dir.join(MANIFEST_FILE);
+        let result = fs::write(&tmp, manifest.to_json())
+            .map_err(io_err(&tmp))
+            .and_then(|()| fs::rename(&tmp, &dest).map_err(io_err(&dest)));
+        if result.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        result
+    }
+
+    fn update(&self, id: &str, f: impl FnOnce(&mut Manifest) -> Result<()>) -> Result<Pair> {
+        let mut pair = self.get(id)?;
+        f(&mut pair.manifest)?;
+        Self::write_manifest(&pair.dir, &pair.manifest)?;
+        Ok(pair)
+    }
+
+    /// Renames a pair (trimmed). The id and folder never change.
+    ///
+    /// # Errors
+    /// `EmptyName` for an empty name, `NotFound` for unknown ids, `Io` on failure.
+    pub fn rename(&self, id: &str, name: &str) -> Result<Pair> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(LibraryError::EmptyName);
+        }
+        self.update(id, |m| {
+            name.clone_into(&mut m.name);
+            Ok(())
+        })
+    }
+
+    /// Sets whether the pair shows in GNOME Settings.
+    ///
+    /// # Errors
+    /// `NotFound` for unknown ids, `Io` on failure.
+    pub fn set_show_in_settings(&self, id: &str, show: bool) -> Result<Pair> {
+        self.update(id, |m| {
+            m.show_in_settings = show;
+            Ok(())
+        })
+    }
+
+    /// Copies `src` into the pair under a new file name `<variant>-<n>.<ext>` (smallest free
+    /// `n >= 1`), so GNOME sees a new URI, then removes the old file.
+    ///
+    /// # Errors
+    /// `NotFound` for unknown ids, `ImageNotFound` if `src` is not a file, `Io` on failure.
+    pub fn replace_image(&self, id: &str, variant: Variant, src: &Path) -> Result<Pair> {
+        let mut pair = self.get(id)?;
+        if !src.is_file() {
+            return Err(LibraryError::ImageNotFound(src.to_path_buf()));
+        }
+        let mut n = 1_u32;
+        let new_file = loop {
+            let f = stored_name(src, &format!("{}-{n}", variant.as_str()));
+            if pair.dir.join(&f).symlink_metadata().is_err() {
+                break f;
+            }
+            n += 1;
+        };
+        let tmp = pair.dir.join(format!(".tmp-{new_file}"));
+        let dest = pair.dir.join(&new_file);
+        fs::copy(src, &tmp).map_err(io_err(&tmp))?;
+        if let Err(e) = fs::rename(&tmp, &dest) {
+            let _ = fs::remove_file(&tmp);
+            return Err(io_err(&dest)(e));
+        }
+        let entry = match variant {
+            Variant::Light => &mut pair.manifest.light,
+            Variant::Dark => &mut pair.manifest.dark,
+        };
+        let old_file = std::mem::replace(&mut entry.file, new_file);
+        entry.original_name = file_name_lossy(src);
+        if let Err(e) = Self::write_manifest(&pair.dir, &pair.manifest) {
+            let _ = fs::remove_file(&dest);
+            return Err(e);
+        }
+        let _ = fs::remove_file(pair.dir.join(old_file));
+        Ok(pair)
     }
 
     /// Deletes a pair's folder.
@@ -659,5 +778,88 @@ mod tests {
             lib.apply("nope", &backend),
             Err(LibraryError::NotFound(_))
         ));
+    }
+
+    fn pair_in(td: &tempfile::TempDir, lib: &Library) -> Pair {
+        lib.add("x", &src(td.path(), "a.jpg"), &src(td.path(), "b.jpg"))
+            .unwrap()
+    }
+
+    #[test]
+    fn rename_persists() {
+        let (td, lib) = open_tmp();
+        let pair = pair_in(&td, &lib);
+        let renamed = lib.rename(pair.id(), "  New  ").unwrap();
+        assert_eq!(renamed.name(), "New");
+        let lib2 = Library::open(lib.root()).unwrap();
+        assert_eq!(lib2.get(pair.id()).unwrap().name(), "New");
+        assert_eq!(lib2.get(pair.id()).unwrap().dir, pair.dir);
+    }
+
+    #[test]
+    fn rename_empty_is_error() {
+        let (td, lib) = open_tmp();
+        let pair = pair_in(&td, &lib);
+        assert!(matches!(
+            lib.rename(pair.id(), "   "),
+            Err(LibraryError::EmptyName)
+        ));
+        assert_eq!(lib.get(pair.id()).unwrap().name(), "x");
+    }
+
+    #[test]
+    fn show_in_settings_persists() {
+        let (td, lib) = open_tmp();
+        let pair = pair_in(&td, &lib);
+        assert!(pair.manifest.show_in_settings);
+        lib.set_show_in_settings(pair.id(), false).unwrap();
+        let lib2 = Library::open(lib.root()).unwrap();
+        assert!(!lib2.get(pair.id()).unwrap().manifest.show_in_settings);
+    }
+
+    #[test]
+    fn replace_uses_new_names() {
+        let (td, lib) = open_tmp();
+        let pair = pair_in(&td, &lib);
+        let new = src(td.path(), "new.PNG");
+        let p1 = lib.replace_image(pair.id(), Variant::Light, &new).unwrap();
+        assert_eq!(p1.manifest.light.file, "light-1.png");
+        assert_eq!(p1.manifest.light.original_name, "new.PNG");
+        assert!(p1.dir.join("light-1.png").is_file());
+        assert!(!p1.dir.join("light.jpg").exists());
+        assert_eq!(lib.get(pair.id()).unwrap(), p1);
+        let p2 = lib.replace_image(pair.id(), Variant::Light, &new).unwrap();
+        assert_eq!(p2.manifest.light.file, "light-2.png");
+        assert!(!p2.dir.join("light-1.png").exists());
+        assert_eq!(p2.manifest.dark.file, "dark.jpg");
+        assert_eq!(lib.get(pair.id()).unwrap(), p2);
+        let p3 = lib.replace_image(pair.id(), Variant::Dark, &new).unwrap();
+        assert_eq!(p3.manifest.dark.file, "dark-1.png");
+        let leftovers: Vec<_> = fs::read_dir(&p3.dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n == ".manifest.json.tmp" || n.starts_with(".tmp-"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+    }
+
+    #[test]
+    fn replace_missing_source_leaves_pair_unchanged() {
+        let (td, lib) = open_tmp();
+        let pair = pair_in(&td, &lib);
+        let missing = td.path().join("missing.jpg");
+        assert!(matches!(
+            lib.replace_image(pair.id(), Variant::Dark, &missing),
+            Err(LibraryError::ImageNotFound(p)) if p == missing
+        ));
+        assert_eq!(lib.get(pair.id()).unwrap(), pair);
+        assert!(pair.dark_path().is_file());
+    }
+
+    #[test]
+    fn disk_size_is_positive() {
+        let (td, lib) = open_tmp();
+        let pair = pair_in(&td, &lib);
+        assert!(pair.disk_size().unwrap() > 0);
     }
 }
