@@ -134,3 +134,8 @@ Enter and Delete are ignored while a text field (the search entry or the rename 
 ## Changelog
 - 2026-12-04: the README drops the CLI examples and the Unsplash roadmap after the scope cut (plan D8).
 - 2026-12-04: tasks tiered (5 sonnet, 1 haiku, plus a user task and the tag), interfaces pinned, and Ctrl+O dropped.
+- 2026-12-04, review fixes:
+  - Ctrl+Q closes the windows before quitting, so a pending delete is finalized and the window state saved;
+  - `delete_pair_object` compares the selected item, not a filtered position;
+  - Enter and Delete work only while the gallery has focus (GridView `activate`, plus a local shortcut for Delete), so they never act behind a dialog. As a side effect, double-clicking a card applies it, with Undo;
+  - the release build is warning-free.

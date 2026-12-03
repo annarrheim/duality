@@ -268,6 +268,19 @@ mod imp {
                 move |_| window.replace_selected(Variant::Dark)
             ));
             self.grid_view.set_model(Some(&selection));
+            // The GridView handles Return itself and emits activate.
+            self.grid_view.connect_activate(glib::clone!(
+                #[weak(rename_to = window)]
+                obj,
+                move |_, _| window.apply_selected()
+            ));
+            let shortcuts = gtk::ShortcutController::new();
+            shortcuts.set_scope(gtk::ShortcutScope::Local);
+            shortcuts.add_shortcut(gtk::Shortcut::new(
+                gtk::ShortcutTrigger::parse_string("Delete"),
+                Some(gtk::NamedAction::new("win.delete")),
+            ));
+            self.grid_view.add_controller(shortcuts);
             let _ = self.selection.set(selection);
             self.grid_view.set_factory(Some(&factory));
             // gio::Settings::new aborts when the schema is missing, so check first.
@@ -328,18 +341,18 @@ glib::wrapper! {
 const STATE_SCHEMA: &str = "io.github.annarrheim.Duality";
 
 fn state_settings() -> Option<gio::Settings> {
-    let mut schema =
+    let schema =
         gio::SettingsSchemaSource::default().and_then(|source| source.lookup(STATE_SCHEMA, true));
     #[cfg(debug_assertions)]
-    if schema.is_none() {
-        schema = gio::SettingsSchemaSource::from_directory(
+    let schema = schema.or_else(|| {
+        gio::SettingsSchemaSource::from_directory(
             env!("DUALITY_SCHEMA_DIR"),
             gio::SettingsSchemaSource::default().as_ref(),
             false,
         )
         .ok()
-        .and_then(|source| source.lookup(STATE_SCHEMA, false));
-    }
+        .and_then(|source| source.lookup(STATE_SCHEMA, false))
+    });
     // gio::Settings::new aborts when the schema is missing, so build from the looked-up schema.
     schema.map(|schema| gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None))
 }
@@ -894,7 +907,7 @@ impl DualityWindow {
             return;
         };
         if let Some(selection) = imp.selection.get()
-            && selection.selected() == position
+            && selection.selected_item().as_ref() == Some(pair.upcast_ref::<glib::Object>())
         {
             selection.set_selected(gtk::INVALID_LIST_POSITION);
         }

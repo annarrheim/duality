@@ -48,7 +48,13 @@ pub fn run() -> glib::ExitCode {
 
 fn setup_actions(app: &adw::Application) {
     let quit = gio::ActionEntry::builder("quit")
-        .activate(|app: &adw::Application, _, _| app.quit())
+        .activate(|app: &adw::Application, _, _| {
+            // close() emits close-request so pending deletes and window state are saved.
+            for window in app.windows() {
+                window.close();
+            }
+            app.quit();
+        })
         .build();
     let about = gio::ActionEntry::builder("about")
         .activate(|app: &adw::Application, _, _| show_about(app))
@@ -58,8 +64,6 @@ fn setup_actions(app: &adw::Application) {
     app.set_accels_for_action("app.quit", &["<Control>q"]);
     app.set_accels_for_action("win.new-pair", &["<Control>n"]);
     app.set_accels_for_action("win.search", &["<Control>f"]);
-    app.set_accels_for_action("win.apply", &["Return", "KP_Enter"]);
-    app.set_accels_for_action("win.delete", &["Delete"]);
     app.set_accels_for_action("window.close", &["<Control>w"]);
 }
 
