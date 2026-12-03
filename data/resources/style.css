@@ -1,3 +1,6 @@
+/* The side pane uses the window background instead of the sidebar color,
+   including the split view's own sidebar node (margins included). */
+.duality-split > .sidebar-pane,
 .duality-pane {
   background-color: var(--window-bg-color);
 }
