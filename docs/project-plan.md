@@ -10,7 +10,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 |---|-----------------------|----------|-----|
 | D1 | How do plan steps relate to the existing stages 00–11? | Step `Snn` **is** stage `nn`. Specs keep their existing names `docs/specs/NN-<slug>.md`. New steps take S12 and up. | Specs for every stage already exist and are linked from `AGENTS.md`. Renaming them would only add churn. New specs follow the same `NN-<slug>.md` naming. |
 | D2 | Where does step status live? | **This plan** is the source of truth for status and project-wide decisions. `docs/spec.md` was removed on 2026-12-03, and its content was folded into `AGENTS.md`, the brief and this plan. | One status table, not two |
-| D3 | Website/repository URL (brief §9) | Keep the placeholder `https://github.com/annarrheim/duality` for now. It must be confirmed before S10, because the AppStream metainfo publishes it. | It doesn't change the shape of the plan. It only blocks the release. |
+| D3 | Website/repository URL (brief §9) | `https://github.com/annarrheim/duality`, confirmed by the user on 2026-12-04 for S10. | It doesn't change the shape of the plan. It only blocks the release. |
 | D4 | Distribution beyond `.deb` (brief §9) | No: no PPA or Flathub in v1 | Already a project decision (`AGENTS.md`) and a brief non-goal |
 | D5 | Supported GNOME range (brief §9) | Ubuntu 26.10 / GNOME 51 only. The README says "GNOME 51+". | This is the only environment that is tested |
 | D6 | Unsplash key model (brief §9) | Moot: Unsplash integration dropped (D8) | — |
@@ -228,7 +228,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** XS · < 0.5 d
 
 ### S10 — Packaging
-- **Kind:** release · **Milestone:** M4 · **Status:** specced · **Spec:** [10-packaging.md](specs/10-packaging.md)
+- **Kind:** release · **Milestone:** M4 · **Status:** in-progress · **Spec:** [10-packaging.md](specs/10-packaging.md)
 - **Goal:** `cargo deb` produces a `.deb` that installs and launches from the app grid.
 - **Scope:**
   - In: `.desktop` file, AppStream metainfo, icons, `[package.metadata.deb]`, `HANDLES_OPEN` for images
@@ -240,7 +240,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Acceptance criteria:**
   - [ ] lintian shows no errors. `desktop-file-validate` and `appstreamcli validate` pass.
   - [ ] It installs and launches with its icon. `apt remove` cleans up everything outside `$HOME`.
-  - [ ] The website URL is confirmed (D3) before the metainfo ships
+  - [x] The website URL is confirmed (D3) before the metainfo ships
 - **Estimate:** S · 2–4 d
 
 ### S11 — Polish and README
