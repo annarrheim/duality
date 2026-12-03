@@ -129,7 +129,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** XS · 0.5–1 d
 
 ### S04 — Library gallery
-- **Kind:** feature · **Milestone:** M2 · **Status:** specced · **Spec:** [04-library-gallery.md](specs/04-library-gallery.md)
+- **Kind:** feature · **Milestone:** M2 · **Status:** in-progress · **Spec:** [04-library-gallery.md](specs/04-library-gallery.md)
 - **Goal:** Saved pairs appear in a grid that survives restarts, and each can be applied or deleted.
 - **Scope:**
   - In: `PairObject` and `ListStore`, a `GridView` with split thumbnails, an Applied badge kept in sync with outside changes, a simple side pane, delete confirmation, the empty state, and the New Pair button opening a plain dialog
