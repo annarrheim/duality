@@ -25,10 +25,85 @@
         <property name="content">
           <object class="AdwToastOverlay" id="toast_overlay">
             <property name="child">
-              <object class="AdwStatusPage">
-                <property name="icon-name">preferences-desktop-wallpaper-symbolic</property>
-                <property name="title" translatable="yes">No wallpaper pairs yet</property>
-                <property name="description" translatable="yes">Pairs of light and dark wallpapers will appear here</property>
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="spacing">24</property>
+                <property name="halign">center</property>
+                <property name="valign">center</property>
+                <property name="margin-top">24</property>
+                <property name="margin-bottom">24</property>
+                <property name="margin-start">24</property>
+                <property name="margin-end">24</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="spacing">24</property>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Light</property>
+                            <style><class name="heading"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkPicture" id="light_picture">
+                            <property name="width-request">240</property>
+                            <property name="height-request">135</property>
+                            <property name="content-fit">cover</property>
+                            <property name="can-shrink">True</property>
+                            <style><class name="card"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton">
+                            <property name="label" translatable="yes">Choose…</property>
+                            <property name="halign">center</property>
+                            <signal name="clicked" handler="on_choose_light" swapped="yes"/>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Dark</property>
+                            <style><class name="heading"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkPicture" id="dark_picture">
+                            <property name="width-request">240</property>
+                            <property name="height-request">135</property>
+                            <property name="content-fit">cover</property>
+                            <property name="can-shrink">True</property>
+                            <style><class name="card"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton">
+                            <property name="label" translatable="yes">Choose…</property>
+                            <property name="halign">center</property>
+                            <signal name="clicked" handler="on_choose_dark" swapped="yes"/>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="apply_button">
+                    <property name="label" translatable="yes">Apply</property>
+                    <property name="halign">center</property>
+                    <property name="sensitive">False</property>
+                    <signal name="clicked" handler="on_apply" swapped="yes"/>
+                    <style><class name="suggested-action"/><class name="pill"/></style>
+                  </object>
+                </child>
               </object>
             </property>
           </object>

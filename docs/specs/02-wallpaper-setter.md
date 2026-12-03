@@ -112,7 +112,7 @@ impl MemoryBackend {
    - an `AdwToastOverlay` with `id="toast_overlay"` wraps the `AdwToolbarView`'s content and is bound as a `#[template_child]`;
    - `DualityWindow` has `pub fn toast(&self, message: &str)`, which adds an `adw::Toast`;
    - build and clippy pass.
-3. [ ] **Slots and Apply** — tier: sonnet — files: `data/resources/ui/window.ui`, `src/ui/window.rs` (and a new `src/ui/slot.rs` if useful) — uses: Scope, Design notes, Design decisions, Interfaces — done when the window content inside the toast overlay is:
+3. [x] **Slots and Apply** — tier: sonnet — files: `data/resources/ui/window.ui`, `src/ui/window.rs` (and a new `src/ui/slot.rs` if useful) — uses: Scope, Design notes, Design decisions, Interfaces — done when the window content inside the toast overlay is:
    - two slots side by side, labelled "Light" and "Dark", each with a `gtk::Picture` (about 240×135, `ContentFit::Cover`) and a **Choose…** button;
    - the button opens a `gtk::FileDialog` filtered to the `image/*` MIME type;
    - **Apply** (`suggested-action`) is sensitive only when both slots hold a path;
