@@ -34,7 +34,7 @@ v1.0 is ready: small usability features, robust error handling, and a complete `
 3. How it works: the GSettings keys, the folder layout, the background-properties XML and the manifest format
 4. Requirements: Ubuntu 26.10 or GNOME 51+
 5. Installation: `.deb`, and building from source
-6. Usage: a GUI walkthrough
+6. Usage: a GUI walkthrough, plus how to remove user data after `apt remove` (`~/.local/share/duality` and `~/.local/share/gnome-background-properties/duality-*.xml`; moved from S10)
 7. Supported image formats
 8. Data locations, and how to remove all data
 9. Scope: what Duality deliberately doesn't do (no CLI, archives or online sources)

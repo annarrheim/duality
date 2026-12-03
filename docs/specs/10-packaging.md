@@ -109,3 +109,11 @@ DBusActivatable=false
 - 2026-12-04: the `.duality` MIME type, its import-on-open handling and the shell completions are removed by the scope cut (plan D8). Any acceptance criterion about `.duality` files no longer applies.
 - 2026-12-04: tasks tiered (2 sonnet, 1 haiku), interfaces pinned, and the URL and icon decided.
 - 2026-12-04: the desktop entry's Categories gain `Settings`, because `desktop-file-validate` hints that `DesktopSettings` belongs under it.
+- 2026-12-04, review fixes:
+  - the version is native (`revision = ""`), so the file is `duality_0.1.0_amd64.deb`;
+  - `debian/changelog` (Debian format) and a DEP-5 `debian/copyright` (with `Files: *` and the pointer to `/usr/share/common-licenses/GPL-3`) are shipped through cargo-deb's `changelog` and `license-file`;
+  - the package description is shortened to "Light and dark wallpaper pairs that follow the GNOME style", with a plain-text `extended-description` instead of the README;
+  - `depends = "$auto"`, because shlibdeps already adds the versioned GTK and libadwaita entries;
+  - `prefill` loads Dark only after Light finishes, so the name always comes from the Light image;
+  - opening files while a New Pair dialog is open reuses that dialog.
+- 2026-12-04: the user-facing note on removing `~/.local/share/duality` and the `duality-*.xml` files by hand moves to the S11 README.
