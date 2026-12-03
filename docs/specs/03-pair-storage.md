@@ -194,3 +194,16 @@ The folder disappears from `list()` atomically. Anything left after a crash is c
 
 ## Open questions
 None.
+
+## Changelog
+- 2026-12-03: review fixes in `library.rs`:
+  - a pair is invalid when its manifest `id` doesn't match its folder name;
+  - manifest image `file` values must be plain file names;
+  - `get` rejects ids starting with '.';
+  - an id counts as free only if neither `pairs/<id>` nor `pairs/.tmp-<id>` exists, and a failed add only deletes a folder it created;
+  - `remove` first clears a stale `.tmp-rm-<id>`;
+  - an empty extension counts as none.
+
+  Accepted:
+  - on Apply, reopening the library does small reads on the main thread (no image I/O);
+  - a pair added before a failed apply stays in the library.

@@ -67,6 +67,13 @@ impl Manifest {
         if manifest.version != MANIFEST_VERSION {
             return Err(LibraryError::UnsupportedVersion(manifest.version));
         }
+        for file in [&manifest.light.file, &manifest.dark.file] {
+            if file.is_empty() || file.starts_with('.') || file.contains(['/', '\\']) {
+                return Err(LibraryError::InvalidManifest(
+                    "invalid image file name".to_owned(),
+                ));
+            }
+        }
         Ok(manifest)
     }
 
@@ -150,8 +157,8 @@ fn io_err(path: &Path) -> impl FnOnce(std::io::Error) -> LibraryError + '_ {
 
 fn stored_name(src: &Path, base: &str) -> String {
     match src.extension() {
-        Some(ext) => format!("{base}.{}", ext.to_string_lossy().to_lowercase()),
-        None => base.to_owned(),
+        Some(ext) if !ext.is_empty() => format!("{base}.{}", ext.to_string_lossy().to_lowercase()),
+        _ => base.to_owned(),
     }
 }
 
@@ -193,6 +200,14 @@ impl Library {
         let file = dir.join(MANIFEST_FILE);
         let json = fs::read_to_string(&file).map_err(io_err(&file))?;
         let manifest = Manifest::from_json(&json)?;
+        if dir
+            .file_name()
+            .is_none_or(|n| n.to_string_lossy() != manifest.id)
+        {
+            return Err(LibraryError::InvalidManifest(
+                "manifest id does not match folder".to_owned(),
+            ));
+        }
         Ok(Pair {
             manifest,
             dir: dir.to_path_buf(),
@@ -229,7 +244,7 @@ impl Library {
     /// # Errors
     /// `NotFound` for unknown or malformed ids, other errors if the manifest is unreadable.
     pub fn get(&self, id: &str) -> Result<Pair> {
-        if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
+        if id.is_empty() || id.starts_with('.') || id.contains(['/', '\\']) {
             return Err(LibraryError::NotFound(id.to_owned()));
         }
         let dir = self.pairs_dir().join(id);
@@ -253,11 +268,13 @@ impl Library {
         let slug = slugify(name);
         let id = loop {
             let id = format!("{slug}-{:06x}", glib::random_int() & 0xFF_FFFF);
-            if !pairs_dir.join(&id).exists() {
+            if !pairs_dir.join(&id).exists() && !pairs_dir.join(format!(".tmp-{id}")).exists() {
                 break id;
             }
         };
         let tmp = pairs_dir.join(format!(".tmp-{id}"));
+        // Failing here means the folder is not ours: leave it alone.
+        fs::create_dir(&tmp).map_err(io_err(&tmp))?;
         let result = Self::write_pair(&pairs_dir, &tmp, &id, name, light_src, dark_src);
         if result.is_err() {
             let _ = fs::remove_dir_all(&tmp);
@@ -273,7 +290,6 @@ impl Library {
         light_src: &Path,
         dark_src: &Path,
     ) -> Result<Pair> {
-        fs::create_dir(tmp).map_err(io_err(tmp))?;
         let light_file = stored_name(light_src, "light");
         let dark_file = stored_name(dark_src, "dark");
         for (src, file) in [(light_src, &light_file), (dark_src, &dark_file)] {
@@ -317,6 +333,9 @@ impl Library {
     pub fn remove(&self, id: &str) -> Result<()> {
         let pair = self.get(id)?;
         let trash = self.pairs_dir().join(format!(".tmp-rm-{id}"));
+        if trash.exists() {
+            let _ = fs::remove_dir_all(&trash);
+        }
         fs::rename(&pair.dir, &trash).map_err(io_err(&trash))?;
         fs::remove_dir_all(&trash).map_err(io_err(&trash))
     }
@@ -499,6 +518,70 @@ mod tests {
         assert!(matches!(lib.get("../x"), Err(LibraryError::NotFound(_))));
         assert!(matches!(lib.get(".."), Err(LibraryError::NotFound(_))));
         assert!(matches!(lib.get(""), Err(LibraryError::NotFound(_))));
+    }
+
+    #[test]
+    fn list_skips_id_mismatch() {
+        let (_td, lib) = open_tmp();
+        write_manifest(&lib, "good", "2026-01-01T00:00:00Z", 1);
+        let dir = lib.pairs_dir().join("other");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(MANIFEST_FILE), EXAMPLE).unwrap();
+        let pairs = lib.list().unwrap();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].id(), "good");
+        assert!(matches!(
+            lib.get("other"),
+            Err(LibraryError::InvalidManifest(m)) if m == "manifest id does not match folder"
+        ));
+    }
+
+    #[test]
+    fn manifest_rejects_bad_file_names() {
+        for bad in ["../x.jpg", "/etc/x.jpg", ".hidden", "", "a\\b.jpg"] {
+            let json = EXAMPLE.replace("\"light.jpg\"", &format!("{bad:?}"));
+            assert!(
+                matches!(
+                    Manifest::from_json(&json),
+                    Err(LibraryError::InvalidManifest(_))
+                ),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn get_dot_prefixed_is_not_found() {
+        let (_td, lib) = open_tmp();
+        fs::create_dir_all(lib.pairs_dir().join(".tmp-rm-x")).unwrap();
+        assert!(matches!(
+            lib.get(".tmp-rm-x"),
+            Err(LibraryError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn remove_clears_stale_trash() {
+        let (td, lib) = open_tmp();
+        let pair = lib
+            .add("x", &src(td.path(), "a.jpg"), &src(td.path(), "b.jpg"))
+            .unwrap();
+        let trash = lib.pairs_dir().join(format!(".tmp-rm-{}", pair.id()));
+        fs::create_dir_all(&trash).unwrap();
+        fs::write(trash.join("junk"), "x").unwrap();
+        lib.remove(pair.id()).unwrap();
+        assert!(!trash.exists());
+        assert!(!pair.dir.exists());
+    }
+
+    #[test]
+    fn empty_extension_is_no_extension() {
+        let (td, lib) = open_tmp();
+        let pair = lib
+            .add("x", &src(td.path(), "foo."), &src(td.path(), "bar.png"))
+            .unwrap();
+        assert_eq!(pair.manifest.light.file, "light");
+        assert!(pair.dir.join("light").is_file());
     }
 
     #[test]
