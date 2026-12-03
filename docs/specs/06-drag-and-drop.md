@@ -85,7 +85,7 @@ pub fn attach(widget: &impl IsA<gtk::Widget>, on_drop: impl Fn(Result<PathBuf, D
 ```
 
 ## Tasks
-1. [ ] **`core::images`**: tier: sonnet. Files: `src/core/images.rs` (new) and `src/core/mod.rs`. Uses: Interfaces (core::images), Decisions (Accepted image formats, Size limits). Done when the unit tests below pass:
+1. [x] **`core::images`**: tier: sonnet. Files: `src/core/images.rs` (new) and `src/core/mod.rs`. Uses: Interfaces (core::images), Decisions (Accepted image formats, Size limits). Done when the unit tests below pass:
    - a JPEG and a PNG are accepted, with their dimensions;
    - an AVIF-signature file is rejected as `Unsupported`;
    - a `.txt` file is `NotAnImage`;
