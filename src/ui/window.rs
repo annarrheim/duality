@@ -5,7 +5,8 @@ use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::path::PathBuf;
 
-use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
+use duality::core::library::Library;
+use duality::core::wallpaper::GSettingsBackend;
 
 #[derive(Debug, Clone, Copy)]
 enum Slot {
@@ -191,9 +192,43 @@ impl DualityWindow {
         ) else {
             return;
         };
-        match GSettingsBackend::new().and_then(|backend| backend.apply(&light, &dark)) {
-            Ok(()) => self.toast("Wallpaper applied"),
-            Err(err) => self.toast(&err.to_string()),
-        }
+        imp.apply_button.set_sensitive(false);
+        let window = self.clone();
+        glib::spawn_future_local(async move {
+            let root = glib::user_data_dir().join("duality");
+            let name = light
+                .file_stem()
+                .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+            let worker_root = root.clone();
+            let added = gio::spawn_blocking(move || {
+                Library::open(worker_root)
+                    .and_then(|library| library.add(&name, &light, &dark))
+                    .map(|pair| pair.id().to_owned())
+            })
+            .await;
+            let result = match added {
+                Ok(Ok(id)) => Library::open(root).and_then(|library| {
+                    let backend = GSettingsBackend::new()?;
+                    library.apply(&id, &backend)
+                }),
+                Ok(Err(err)) => Err(err),
+                Err(_) => {
+                    window.toast("Applying the wallpaper failed unexpectedly");
+                    window.update_apply_sensitivity();
+                    return;
+                }
+            };
+            match result {
+                Ok(()) => window.toast("Wallpaper applied"),
+                Err(err) => window.toast(&err.to_string()),
+            }
+            window.update_apply_sensitivity();
+        });
+    }
+
+    fn update_apply_sensitivity(&self) {
+        let imp = self.imp();
+        imp.apply_button
+            .set_sensitive(imp.light_path.borrow().is_some() && imp.dark_path.borrow().is_some());
     }
 }

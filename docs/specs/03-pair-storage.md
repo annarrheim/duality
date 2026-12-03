@@ -185,7 +185,7 @@ The folder disappears from `list()` atomically. Anything left after a crash is c
    - an empty backend gives `None`;
    - after the pair is removed, `applied()` is `None`;
    - `apply` of an unknown ID gives `NotFound`.
-4. [ ] **GUI Apply through the library** — tier: sonnet — files: `src/ui/window.rs` — uses: Design decisions (GUI wiring) — done when Apply copies through the library as described, build, clippy and tests pass, and `timeout 4 cargo run` shows no GTK warnings.
+4. [x] **GUI Apply through the library** — tier: sonnet — files: `src/ui/window.rs` — uses: Design decisions (GUI wiring) — done when Apply copies through the library as described, build, clippy and tests pass, and `timeout 4 cargo run` shows no GTK warnings.
 
 ## Acceptance criteria
 - Apply two images, delete the originals, toggle dark mode, and the wallpaper still works
