@@ -2,7 +2,7 @@
 
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
-use gtk::{gdk, gio, glib};
+use gtk::{gdk, gdk_pixbuf, gio, glib};
 use std::path::PathBuf;
 
 use duality::core::library::Library;
@@ -17,10 +17,11 @@ enum Slot {
 }
 
 mod imp {
-    use std::cell::{OnceCell, RefCell};
+    use std::cell::{Cell, OnceCell, RefCell};
     use std::path::PathBuf;
     use std::sync::OnceLock;
 
+    use adw::prelude::AdwDialogExt;
     use adw::subclass::prelude::*;
     use glib::prelude::StaticType;
     use glib::subclass::Signal;
@@ -36,7 +37,27 @@ mod imp {
         #[template_child]
         pub dark_picture: TemplateChild<gtk::Picture>,
         #[template_child]
-        pub apply_button: TemplateChild<gtk::Button>,
+        pub light_placeholder: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub dark_placeholder: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub light_chip: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub dark_chip: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub light_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub dark_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub add_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub name_row: TemplateChild<adw::EntryRow>,
+        #[template_child]
+        pub show_row: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub apply_row: TemplateChild<adw::SwitchRow>,
+        pub name_edited: Cell<bool>,
+        pub prefilling: Cell<bool>,
         pub light_path: RefCell<Option<PathBuf>>,
         pub dark_path: RefCell<Option<PathBuf>>,
         pub light_pending: RefCell<Option<PathBuf>>,
@@ -57,8 +78,21 @@ mod imp {
         }
 
         #[template_callback]
-        fn on_apply(&self) {
-            self.obj().apply();
+        fn on_cancel(&self) {
+            self.obj().close();
+        }
+
+        #[template_callback]
+        fn on_add(&self) {
+            self.obj().add_pair();
+        }
+
+        #[template_callback]
+        fn on_name_changed(&self) {
+            if !self.prefilling.get() {
+                self.name_edited.set(true);
+            }
+            self.obj().update_add_sensitivity();
         }
     }
 
@@ -178,8 +212,11 @@ impl NewPairDialog {
         }
         glib::spawn_future_local(async move {
             let decode_path = path.clone();
-            let texture = gio::spawn_blocking(move || {
-                gdk::Texture::from_file(&gio::File::for_path(&decode_path))
+            let decoded = gio::spawn_blocking(move || {
+                let texture = gdk::Texture::from_file(&gio::File::for_path(&decode_path))?;
+                let size = gdk_pixbuf::Pixbuf::file_info(&decode_path)
+                    .map_or((texture.width(), texture.height()), |(_, w, h)| (w, h));
+                Ok::<_, glib::Error>((texture, size))
             })
             .await;
             // Drop stale results: the slot's pending path must still be the one we decoded.
@@ -192,8 +229,8 @@ impl NewPairDialog {
                 return;
             }
             pending.take();
-            if let Ok(Ok(texture)) = texture {
-                this.set_slot(slot, path, &texture);
+            if let Ok(Ok((texture, size))) = decoded {
+                this.set_slot(slot, path, &texture, size);
             } else {
                 let name = path
                     .file_name()
@@ -203,22 +240,47 @@ impl NewPairDialog {
         });
     }
 
-    fn set_slot(&self, slot: Slot, path: PathBuf, texture: &gdk::Texture) {
+    fn set_slot(&self, slot: Slot, path: PathBuf, texture: &gdk::Texture, size: (i32, i32)) {
         let imp = self.imp();
-        match slot {
-            Slot::Light => {
-                imp.light_picture.set_paintable(Some(texture));
-                *imp.light_path.borrow_mut() = Some(path);
-            }
-            Slot::Dark => {
-                imp.dark_picture.set_paintable(Some(texture));
-                *imp.dark_path.borrow_mut() = Some(path);
-            }
+        let file_name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let chip = format!("{file_name} · {}×{}", size.0, size.1);
+        let (picture, placeholder, chip_label, button, path_cell) = match slot {
+            Slot::Light => (
+                &*imp.light_picture,
+                &*imp.light_placeholder,
+                &*imp.light_chip,
+                &*imp.light_button,
+                &imp.light_path,
+            ),
+            Slot::Dark => (
+                &*imp.dark_picture,
+                &*imp.dark_placeholder,
+                &*imp.dark_chip,
+                &*imp.dark_button,
+                &imp.dark_path,
+            ),
+        };
+        picture.set_paintable(Some(texture));
+        placeholder.set_visible(false);
+        chip_label.set_label(&chip);
+        chip_label.set_visible(true);
+        button.set_label("Change…");
+        let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+        *path_cell.borrow_mut() = Some(path);
+        if !imp.name_edited.get()
+            && imp.name_row.text().is_empty()
+            && let Some(stem) = stem
+        {
+            imp.prefilling.set(true);
+            imp.name_row.set_text(&stem);
+            imp.prefilling.set(false);
         }
-        self.update_apply_sensitivity();
+        self.update_add_sensitivity();
     }
 
-    fn apply(&self) {
+    fn add_pair(&self) {
         let imp = self.imp();
         let (Some(light), Some(dark)) = (
             imp.light_path.borrow().clone(),
@@ -226,50 +288,65 @@ impl NewPairDialog {
         ) else {
             return;
         };
-        imp.apply_button.set_sensitive(false);
+        let name = imp.name_row.text().trim().to_owned();
+        if name.is_empty() {
+            return;
+        }
+        let show = imp.show_row.is_active();
+        let apply = imp.apply_row.is_active();
+        imp.add_button.set_sensitive(false);
         let this = self.clone();
         glib::spawn_future_local(async move {
             let root = glib::user_data_dir().join("duality");
-            let name = light
-                .file_stem()
-                .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
             let worker_root = root.clone();
+            let toast_name = name.clone();
             let added = gio::spawn_blocking(move || {
-                Library::open(worker_root)
-                    .and_then(|library| library.add(&name, &light, &dark))
-                    .map(|pair| pair.id().to_owned())
+                let library = Library::open(worker_root)?;
+                let pair = library.add(&name, &light, &dark)?;
+                let id = pair.id().to_owned();
+                if !show {
+                    library.set_show_in_settings(&id, false)?;
+                }
+                Ok::<_, duality::core::library::LibraryError>(id)
             })
             .await;
             let id = match added {
                 Ok(Ok(id)) => id,
                 Ok(Err(err)) => {
                     this.toast_parent(&err.to_string());
-                    this.update_apply_sensitivity();
+                    this.update_add_sensitivity();
                     return;
                 }
                 Err(_) => {
                     this.toast_parent("Adding the pair failed unexpectedly");
-                    this.update_apply_sensitivity();
+                    this.update_add_sensitivity();
                     return;
                 }
             };
             // The pair is in the library now: always report it and close.
             this.emit_by_name::<()>("pair-added", &[&id]);
             this.close();
-            let applied = Library::open(root).and_then(|library| {
-                let backend = GSettingsBackend::new()?;
-                library.apply(&id, &backend)
-            });
-            match applied {
-                Ok(()) => this.toast_parent("Wallpaper applied"),
-                Err(err) => this.toast_parent(&err.to_string()),
+            if apply {
+                let applied = Library::open(root).and_then(|library| {
+                    let backend = GSettingsBackend::new()?;
+                    library.apply(&id, &backend)
+                });
+                match applied {
+                    Ok(()) => this.toast_parent("Wallpaper applied"),
+                    Err(err) => this.toast_parent(&err.to_string()),
+                }
+            } else {
+                this.toast_parent(&format!("\"{toast_name}\" added"));
             }
         });
     }
 
-    fn update_apply_sensitivity(&self) {
+    fn update_add_sensitivity(&self) {
         let imp = self.imp();
-        imp.apply_button
-            .set_sensitive(imp.light_path.borrow().is_some() && imp.dark_path.borrow().is_some());
+        imp.add_button.set_sensitive(
+            imp.light_path.borrow().is_some()
+                && imp.dark_path.borrow().is_some()
+                && !imp.name_row.text().trim().is_empty(),
+        );
     }
 }

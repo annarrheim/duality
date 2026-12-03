@@ -7,52 +7,110 @@
     <property name="child">
       <object class="AdwToolbarView">
         <child type="top">
-          <object class="AdwHeaderBar"/>
+          <object class="AdwHeaderBar">
+            <property name="show-start-title-buttons">False</property>
+            <property name="show-end-title-buttons">False</property>
+            <child type="start">
+              <object class="GtkButton">
+                <property name="label" translatable="yes">Cancel</property>
+                <signal name="clicked" handler="on_cancel" swapped="yes"/>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkButton" id="add_button">
+                <property name="label" translatable="yes">Add to Library</property>
+                <property name="sensitive">False</property>
+                <signal name="clicked" handler="on_add" swapped="yes"/>
+                <style><class name="suggested-action"/></style>
+              </object>
+            </child>
+          </object>
         </child>
         <property name="content">
-              <object class="GtkBox">
-                <property name="orientation">vertical</property>
-                <property name="spacing">24</property>
-                <property name="halign">center</property>
-                <property name="valign">center</property>
-                <property name="margin-top">24</property>
-                <property name="margin-bottom">24</property>
-                <property name="margin-start">24</property>
-                <property name="margin-end">24</property>
+          <object class="GtkBox">
+            <property name="orientation">vertical</property>
+            <property name="spacing">24</property>
+            <property name="halign">center</property>
+            <property name="valign">center</property>
+            <property name="margin-top">24</property>
+            <property name="margin-bottom">24</property>
+            <property name="margin-start">24</property>
+            <property name="margin-end">24</property>
+            <child>
+              <object class="AdwPreferencesGroup">
                 <child>
-                  <object class="GtkBox">
-                    <property name="spacing">24</property>
-                    <property name="homogeneous">True</property>
+                  <object class="AdwEntryRow" id="name_row">
+                    <property name="title" translatable="yes">Name</property>
+                    <signal name="changed" handler="on_name_changed" swapped="yes"/>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">24</property>
+                <property name="homogeneous">True</property>
                     <child>
                       <object class="GtkBox">
                         <property name="orientation">vertical</property>
                         <property name="spacing">12</property>
                         <child>
-                          <object class="GtkLabel">
-                            <property name="label" translatable="yes">Light</property>
-                            <style><class name="heading"/></style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkScrolledWindow">
-                            <property name="hscrollbar-policy">never</property>
-                            <property name="vscrollbar-policy">never</property>
-                            <property name="propagate-natural-width">False</property>
-                            <property name="propagate-natural-height">False</property>
-                            <property name="width-request">240</property>
-                            <property name="height-request">135</property>
+                          <object class="GtkOverlay">
                             <property name="overflow">hidden</property>
                             <style><class name="card"/></style>
                             <property name="child">
-                              <object class="GtkPicture" id="light_picture">
-                                <property name="content-fit">cover</property>
-                                <property name="can-shrink">True</property>
+                              <object class="GtkScrolledWindow">
+                                <property name="hscrollbar-policy">never</property>
+                                <property name="vscrollbar-policy">never</property>
+                                <property name="propagate-natural-width">False</property>
+                                <property name="propagate-natural-height">False</property>
+                                <property name="width-request">240</property>
+                                <property name="height-request">135</property>
+                                <property name="child">
+                                  <object class="GtkPicture" id="light_picture">
+                                    <property name="content-fit">cover</property>
+                                    <property name="can-shrink">True</property>
+                                  </object>
+                                </property>
                               </object>
                             </property>
+                            <child type="overlay">
+                              <object class="GtkBox" id="light_placeholder">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">6</property>
+                                <property name="halign">center</property>
+                                <property name="valign">center</property>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">image-x-generic-symbolic</property>
+                                    <property name="pixel-size">32</property>
+                                    <style><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Light</property>
+                                    <style><class name="heading"/><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child type="overlay">
+                              <object class="GtkLabel" id="light_chip">
+                                <property name="visible">False</property>
+                                <property name="halign">start</property>
+                                <property name="valign">end</property>
+                                <property name="margin-start">8</property>
+                                <property name="margin-bottom">8</property>
+                                <property name="ellipsize">middle</property>
+                                <property name="max-width-chars">28</property>
+                                <style><class name="chip"/></style>
+                              </object>
+                            </child>
                           </object>
                         </child>
                         <child>
-                          <object class="GtkButton">
+                          <object class="GtkButton" id="light_button">
                             <property name="label" translatable="yes">Choose…</property>
                             <property name="halign">center</property>
                             <signal name="clicked" handler="on_choose_light" swapped="yes"/>
@@ -65,31 +123,62 @@
                         <property name="orientation">vertical</property>
                         <property name="spacing">12</property>
                         <child>
-                          <object class="GtkLabel">
-                            <property name="label" translatable="yes">Dark</property>
-                            <style><class name="heading"/></style>
-                          </object>
-                        </child>
-                        <child>
-                          <object class="GtkScrolledWindow">
-                            <property name="hscrollbar-policy">never</property>
-                            <property name="vscrollbar-policy">never</property>
-                            <property name="propagate-natural-width">False</property>
-                            <property name="propagate-natural-height">False</property>
-                            <property name="width-request">240</property>
-                            <property name="height-request">135</property>
+                          <object class="GtkOverlay">
                             <property name="overflow">hidden</property>
                             <style><class name="card"/></style>
                             <property name="child">
-                              <object class="GtkPicture" id="dark_picture">
-                                <property name="content-fit">cover</property>
-                                <property name="can-shrink">True</property>
+                              <object class="GtkScrolledWindow">
+                                <property name="hscrollbar-policy">never</property>
+                                <property name="vscrollbar-policy">never</property>
+                                <property name="propagate-natural-width">False</property>
+                                <property name="propagate-natural-height">False</property>
+                                <property name="width-request">240</property>
+                                <property name="height-request">135</property>
+                                <property name="child">
+                                  <object class="GtkPicture" id="dark_picture">
+                                    <property name="content-fit">cover</property>
+                                    <property name="can-shrink">True</property>
+                                  </object>
+                                </property>
                               </object>
                             </property>
+                            <child type="overlay">
+                              <object class="GtkBox" id="dark_placeholder">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">6</property>
+                                <property name="halign">center</property>
+                                <property name="valign">center</property>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">image-x-generic-symbolic</property>
+                                    <property name="pixel-size">32</property>
+                                    <style><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel">
+                                    <property name="label" translatable="yes">Dark</property>
+                                    <style><class name="heading"/><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child type="overlay">
+                              <object class="GtkLabel" id="dark_chip">
+                                <property name="visible">False</property>
+                                <property name="halign">start</property>
+                                <property name="valign">end</property>
+                                <property name="margin-start">8</property>
+                                <property name="margin-bottom">8</property>
+                                <property name="ellipsize">middle</property>
+                                <property name="max-width-chars">28</property>
+                                <style><class name="chip"/></style>
+                              </object>
+                            </child>
                           </object>
                         </child>
                         <child>
-                          <object class="GtkButton">
+                          <object class="GtkButton" id="dark_button">
                             <property name="label" translatable="yes">Choose…</property>
                             <property name="halign">center</property>
                             <signal name="clicked" handler="on_choose_dark" swapped="yes"/>
@@ -97,18 +186,34 @@
                         </child>
                       </object>
                     </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <child>
+                  <object class="AdwSwitchRow" id="show_row">
+                    <property name="title" translatable="yes">Show in GNOME Settings</property>
+                    <property name="active">True</property>
                   </object>
                 </child>
                 <child>
-                  <object class="GtkButton" id="apply_button">
-                    <property name="label" translatable="yes">Apply</property>
-                    <property name="halign">center</property>
-                    <property name="sensitive">False</property>
-                    <signal name="clicked" handler="on_apply" swapped="yes"/>
-                    <style><class name="suggested-action"/><class name="pill"/></style>
+                  <object class="AdwSwitchRow" id="apply_row">
+                    <property name="title" translatable="yes">Apply after adding</property>
+                    <property name="active">True</property>
                   </object>
                 </child>
               </object>
+            </child>
+            <child>
+              <object class="GtkLabel">
+                <property name="label" translatable="yes">Images are copied to ~/.local/share/duality/pairs, so you can move or delete the originals.</property>
+                <property name="wrap">True</property>
+                <property name="max-width-chars">50</property>
+                <property name="xalign">0</property>
+                <style><class name="dim-label"/><class name="caption"/></style>
+              </object>
+            </child>
+          </object>
         </property>
       </object>
     </property>

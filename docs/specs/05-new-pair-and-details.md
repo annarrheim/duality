@@ -114,7 +114,7 @@ On an error, clean up anything already written for the new file as best effort. 
    - no `.manifest.json.tmp` or `.tmp-*` files are left in the pair folder.
 2. [x] **Mutable PairObject and live card name** — tier: haiku — files: `src/ui/pair_object.rs`, `src/ui/pair_card.rs` — uses: Interfaces (PairObject) — done when `set_pair` exists, the card binds its name label to `name` (and releases the binding in unbind), and build and clippy pass.
 3. [x] **Mini desktop widget** — tier: sonnet — files: `src/ui/mini_desktop.rs` (new), `data/resources/ui/mini-desktop.ui` (new), `data/resources/resources.gresource.xml`, `data/resources/style.css`, `src/ui/mod.rs` — uses: Interfaces (MiniDesktop) — done when the widget and its CSS exist and are registered, build and clippy pass, and there are no GTK or CSS warnings.
-4. [ ] **New Pair dialog per mockup** — tier: sonnet — files: `src/ui/new_pair_dialog.rs`, `data/resources/ui/new-pair-dialog.ui`, `data/resources/style.css` (the `.chip` class only) — uses: Interfaces (NewPairDialog), Design decisions (Name pre-fill, Show in Settings on add, Toasts after New Pair) — done when:
+4. [x] **New Pair dialog per mockup** — tier: sonnet — files: `src/ui/new_pair_dialog.rs`, `data/resources/ui/new-pair-dialog.ui`, `data/resources/style.css` (the `.chip` class only) — uses: Interfaces (NewPairDialog), Design decisions (Name pre-fill, Show in Settings on add, Toasts after New Pair) — done when:
    - Add to Library is enabled only when both slots are filled and the trimmed name isn't empty;
    - the switches are honoured;
    - the chip shows the name and resolution (from `gdk_pixbuf::Pixbuf::file_info` in the decode worker);
