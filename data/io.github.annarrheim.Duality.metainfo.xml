@@ -19,6 +19,19 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.0" date="2026-12-04">
+      <description>
+        <ul>
+          <li>Library gallery with split light and dark thumbnails, newest first</li>
+          <li>New Pair dialog with drag and drop from Files</li>
+          <li>Details pane to rename a pair, replace its images, apply or delete it</li>
+          <li>GNOME Settings integration: pairs can be listed in Settings › Appearance</li>
+          <li>Undo for Apply and Delete</li>
+          <li>Search and keyboard shortcuts</li>
+          <li>Remembers window size and the selected pair</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-04">
       <description>
         <p>First release: create, apply and manage light and dark wallpaper pairs.</p>

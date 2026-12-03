@@ -1,3 +1,15 @@
+duality (1.0.0) unstable; urgency=medium
+
+  * Library gallery with split light and dark thumbnails, newest first.
+  * New Pair dialog with drag and drop from Files.
+  * Details pane to rename a pair, replace its images, apply or delete it.
+  * GNOME Settings integration: pairs can be listed in Settings > Appearance.
+  * Undo toasts for Apply and Delete.
+  * Search and keyboard shortcuts.
+  * Remembers window size and the selected pair.
+
+ -- Anler Hernández Peral <anler86+git@gmail.com>  Fri, 04 Dec 2026 18:00:00 +0000
+
 duality (0.1.0) unstable; urgency=medium
 
   * Initial release.

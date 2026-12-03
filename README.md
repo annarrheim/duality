@@ -1,25 +1,212 @@
 # Duality
 
-Pick images from disk and use them as a light/dark wallpaper that follows the GNOME system style.
+Light and dark wallpaper pairs that follow the GNOME system style.
 
-> **Work in progress.** Duality is being built step by step. See [`docs/project-plan.md`](docs/project-plan.md) for the plan, decisions and progress, [`docs/project-brief.md`](docs/project-brief.md) for the background, and [`docs/screenshots/`](docs/screenshots/) for mockups.
+Pick two images from disk, save them as a pair, and apply it. GNOME Shell then switches between the light and dark wallpaper by itself when the style changes. There is no background daemon.
+
+![Duality library with a light pair](docs/screenshots/library-light.png)
+
+## Features
+
+- **Library gallery**: pairs are listed newest first, each with a split light/dark thumbnail.
+- **New Pair dialog**: name the pair and fill the Light and Dark slots with **Choose…** or by dragging images from Files.
+- **"Show in GNOME Settings"** and **"Apply after adding"** switches, both on by default.
+- **Details pane**: rename a pair (pencil button or double-click), toggle Show in GNOME Settings, replace the light or dark image, Apply, or Delete.
+- **Undo** toasts for Apply and Delete.
+- **Search** by name: type or press Ctrl+F.
+- **Open With**: open one or two images from Files with "Open With Duality".
+- **Remembers** the window size, maximized state and selected pair.
+- Minimum window size of 720 × 500.
+
+![New Pair dialog in dark style](docs/screenshots/new-pair-dark.png)
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+N | New Pair |
+| Ctrl+F | Search |
+| Enter | Apply the selected pair |
+| Delete | Delete the selected pair |
+| Ctrl+W | Close window |
+| Ctrl+Q | Quit |
+
+## How it works
+
+When you apply a pair, Duality sets two GSettings keys of the `org.gnome.desktop.background` schema, always together:
+
+| Key | Value |
+|---|---|
+| `picture-uri` | light wallpaper |
+| `picture-uri-dark` | dark wallpaper |
+
+Duality copies your images, so the pair keeps working if the originals move or are deleted.
+
+### Folder layout
+
+```
+~/.local/share/duality/
+└── pairs/
+    └── alpine-3f9c2a/          one folder per pair (<slug>-<6 hex digits>)
+        ├── manifest.json
+        ├── light.jpg
+        └── dark.png
+```
+
+Writes are atomic: a pair is built in a temporary folder and renamed into place.
+
+### Manifest
+
+Each pair has a `manifest.json`:
+
+```json
+{
+  "version": 1,
+  "id": "alpine-3f9c2a",
+  "name": "Alpine",
+  "created": "2026-12-04T18:00:00Z",
+  "light": { "file": "light.jpg", "original_name": "alpine-day.jpg" },
+  "dark": { "file": "dark.png", "original_name": "alpine-night.png" },
+  "show_in_settings": true
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | Manifest format version (currently `1`) |
+| `id` | Folder name and pair identifier |
+| `name` | Name shown in the library |
+| `created` | Creation time, RFC 3339. The library lists newest first. |
+| `light`, `dark` | Stored `file` in the pair folder and the `original_name` it came from |
+| `show_in_settings` | Whether a background-properties file is written |
+
+### GNOME Settings
+
+With "Show in GNOME Settings" on, Duality writes `~/.local/share/gnome-background-properties/duality-<id>.xml`, which lists the pair in Settings › Appearance:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Alpine</name>
+    <filename>/home/you/.local/share/duality/pairs/alpine-3f9c2a/light.jpg</filename>
+    <filename-dark>/home/you/.local/share/duality/pairs/alpine-3f9c2a/dark.png</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+  </wallpaper>
+</wallpapers>
+```
+
+Duality only ever creates, updates or deletes files named `duality-*.xml`. Other files in that folder are never touched.
+
+Window state (size, maximized, selected pair) is stored in the `io.github.annarrheim.Duality` GSettings schema.
 
 ## Requirements
 
-- Ubuntu 26.10 (GNOME Shell 51) or newer
-- Rust stable (installed via [rustup](https://rustup.rs); `rust-toolchain.toml` selects it)
-- System build dependencies:
+- Ubuntu 26.10 (GNOME 51) or GNOME 51+
 
-  ```sh
-  sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev
-  ```
+## Installation
 
-## Building
+### From a `.deb` package
+
+Build tools needed once. Rust is installed with [rustup](https://rustup.rs); `rust-toolchain.toml` selects the stable channel.
 
 ```sh
-cargo build
+sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev
+cargo install cargo-deb
+```
+
+```sh
+./scripts/build-deb.sh
+sudo apt install ./target/debian/duality_1.0.0_amd64.deb
+```
+
+### From source
+
+Needs the same build packages and Rust as above.
+
+```sh
+cargo run
+```
+
+## Usage
+
+1. **Create a pair.** Click the **+** button (New Pair) or press Ctrl+N. Enter a name, then choose a light and a dark image with **Choose…** or drag them from Files onto the slots. Click **Add to Library**.
+2. **Apply it.** Select the pair and press Enter or click **Apply**. The pair is now the wallpaper, and GNOME picks the light or dark image with the system style. A toast offers **Undo**.
+3. **Manage it.** The details pane lets you rename a pair, change whether it shows in GNOME Settings, replace either image, or delete it. Delete also shows an **Undo** toast for a few seconds before the files are removed.
+4. **Find it.** Press Ctrl+F and type part of the name.
+5. **Open from Files.** Right-click one or two images, choose **Open With Duality**, and the New Pair dialog opens with them filled in.
+
+### Removing your data
+
+Uninstalling the package leaves your pairs and settings in place. To remove them, run these before `apt remove`, while the GSettings schema is still installed:
+
+```sh
+gsettings reset-recursively io.github.annarrheim.Duality
+sudo apt remove duality
+rm -rf ~/.local/share/duality ~/.local/share/gnome-background-properties/duality-*.xml
+```
+
+The `rm` step can run at any time. `gsettings reset-recursively` only works while the package is installed.
+
+Your current wallpaper keeps pointing at the copied images in `~/.local/share/duality` until you choose another wallpaper.
+
+## Supported image formats
+
+| Format | Accepted |
+|---|---|
+| JPEG | yes |
+| PNG | yes |
+| WebP | yes |
+| HEIC / HEIF | yes |
+| JPEG XL | yes |
+| TIFF | yes |
+| BMP | yes |
+| SVG | yes |
+| AVIF | no, GNOME Shell can't draw it |
+
+Files are checked by their content, not their extension. Limits: 16384 px per side and 200 MB per file.
+
+## Data locations
+
+| Path | Contents |
+|---|---|
+| `~/.local/share/duality/pairs/<id>/` | Copied images and `manifest.json` for each pair |
+| `~/.local/share/gnome-background-properties/duality-<id>.xml` | Settings › Appearance entry for each pair that shows in GNOME Settings |
+| GSettings `io.github.annarrheim.Duality` | Window size, maximized state, selected pair |
+| GSettings `org.gnome.desktop.background` | `picture-uri` and `picture-uri-dark`, set when you apply a pair |
+
+To remove all data, see [Removing your data](#removing-your-data).
+
+## Scope
+
+Duality deliberately doesn't:
+
+- have a command-line interface;
+- import or export archives;
+- fetch wallpapers from online sources;
+- change fit mode, lock screen or image edits (GNOME's wallpaper options are left alone).
+
+## Contributing
+
+Duality follows a spec-driven workflow: brief → plan → spec → code. Read `AGENTS.md` first, then:
+
+- `docs/project-brief.md`: goals and background
+- `docs/project-plan.md`: steps, status and decisions
+- `docs/specs/`: one implementation spec per step
+
+Before sending a change, run the checks:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+Tests never touch your real session: they use an in-memory GSettings backend and temporary folders.
 
 ## License
 
