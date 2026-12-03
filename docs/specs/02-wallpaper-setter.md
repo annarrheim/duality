@@ -100,7 +100,7 @@ impl MemoryBackend {
 
 ## Tasks
 <!-- Tier: haiku | sonnet | opus -->
-1. [ ] **Wallpaper backend in core** — tier: sonnet — files: `Cargo.toml`, `src/lib.rs`, `src/core/mod.rs` (new), `src/core/wallpaper.rs` (new) — uses: Interfaces — done when the unit tests in `wallpaper.rs` pass. They cover:
+1. [x] **Wallpaper backend in core** — tier: sonnet — files: `Cargo.toml`, `src/lib.rs`, `src/core/mod.rs` (new), `src/core/wallpaper.rs` (new) — uses: Interfaces — done when the unit tests in `wallpaper.rs` pass. They cover:
    - `path_to_uri` with spaces and accents (`/tmp/a b/á.jpg` → `file:///tmp/a%20b/%C3%A1.jpg`), with a round trip through `uri_to_path`;
    - `uri_to_path("")` is `None`, and an `http://` URI is `None`;
    - `MemoryBackend` apply then current;

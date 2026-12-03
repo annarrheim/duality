@@ -3,6 +3,8 @@
 //! This crate is shared by the GUI and the CLI and must never depend on GTK
 //! widgets (see `AGENTS.md`).
 
+pub mod core;
+
 /// The version of Duality, taken from `Cargo.toml`.
 #[must_use]
 pub fn version() -> &'static str {
