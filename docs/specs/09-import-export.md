@@ -1,5 +1,7 @@
 # 09 · Import/export
 
+> **Dropped on 2026-12-04 (plan D8, user decision).** Duality stays GUI-only. This spec is kept for the record only; don't implement it.
+
 ## Goal
 A pair can be exported to a single `.duality` file and imported on another machine or account, from both the GUI and the CLI.
 

@@ -1,5 +1,7 @@
 # 08 · Command line
 
+> **Dropped on 2026-12-04 (plan D8, user decision).** Duality stays GUI-only. This spec is kept for the record only; don't implement it.
+
 ## Goal
 `duality` with no arguments opens the GUI, and `duality <subcommand>` manages the same library from a terminal or script.
 

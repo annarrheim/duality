@@ -1,9 +1,9 @@
 # Duality — plan
 
-_Last updated: 2026-12-03 · Brief: [project-brief.md](project-brief.md)_
+_Last updated: 2026-12-04 · Brief: [project-brief.md](project-brief.md)_
 
 ## Overview
-The biggest platform risk is settled: the Ubuntu background spike (S12) passed. So the plan goes straight into the MVP: apply a light/dark pair (S02), then make it survive deleted originals (S03). After that it builds the usable app (gallery, New Pair dialog, drag and drop), then the platform integration (GNOME Settings, CLI), and last the shareable, shippable v1 (archives, `.deb`, polish). One small, time-boxed spike on image formats (S13) runs before image intake is designed in S06. The work is one developer, in sequence. The only real parallelism is S06 next to S07–S09.
+The biggest platform risk is settled: the Ubuntu background spike (S12) passed. So the plan goes straight into the MVP: apply a light/dark pair (S02), then make it survive deleted originals (S03). After that it builds the usable app (gallery, New Pair dialog, drag and drop), then GNOME Settings integration, and last the shippable v1 (`.deb`, polish). The CLI (S08), `.duality` archives (S09) and the Unsplash roadmap were dropped on 2026-12-04 to keep the app small (D8). One small, time-boxed spike on image formats (S13) runs before image intake is designed in S06. The work is one developer, in sequence. The only real parallelism was S06 next to S07.
 
 ## Decisions
 | # | Question (from brief) | Decision | Why |
@@ -13,8 +13,9 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | D3 | Website/repository URL (brief §9) | Keep the placeholder `https://github.com/annarrheim/duality` for now. It must be confirmed before S10, because the AppStream metainfo publishes it. | It doesn't change the shape of the plan. It only blocks the release. |
 | D4 | Distribution beyond `.deb` (brief §9) | No: no PPA or Flathub in v1 | Already a project decision (`AGENTS.md`) and a brief non-goal |
 | D5 | Supported GNOME range (brief §9) | Ubuntu 26.10 / GNOME 51 only. The README says "GNOME 51+". | This is the only environment that is tested |
-| D6 | Unsplash key model (brief §9) | Deferred with the roadmap (spec 90) | Not scheduled |
+| D6 | Unsplash key model (brief §9) | Moot: Unsplash integration dropped (D8) | — |
 | D7 | Image-format risk (brief §8) | Add **S13**, a spike before S06 (proposed) | It decides which formats `core::images` accepts. Cheap to check, expensive to discover after release. |
+| D8 | Scope cut (user decision, 2026-12-04) | Drop the CLI (S08), `.duality` import/export (S09) and the Unsplash roadmap. Remove the Export button (S14). Duality is GUI-only. | Each would add code and attack surface (untrusted archives, network) for features the author doesn't need. A small app has fewer bugs. |
 
 ## Milestones
 | Milestone | Outcome | Steps | Estimate |
@@ -22,8 +23,8 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | Foundation | Repo, empty window, platform risk settled | S00, S01, S12 | 1.7–3.5 d (mostly done) |
 | MVP | A chosen pair is applied, follows the style, and survives deleted originals | S02, S03 | 6–11 d |
 | M2: usable app | Gallery, New Pair dialog and details pane, drag and drop onto the New Pair slots | S13, S04, S05, S06 | 10.5–18 d |
-| M3: platform citizen | Pairs listed in GNOME Settings, and a CLI on the same library | S07, S08 | 4–7 d |
-| M4: shareable and shippable | `.duality` archives, `.deb`, polish and README | S09, S10, S11 | 10–17 d |
+| M3: platform citizen | Pairs listed in GNOME Settings | S07 (S08 dropped) | 2–3 d |
+| M4: shippable | Scope cut, `.deb`, polish and README | S14, S10, S11 (S09 dropped) | 6–11 d |
 
 ## Dependency graph
 ```mermaid
@@ -34,14 +35,11 @@ graph LR
   S13 --> S06
   S05 --> S07
   S03 --> S07
-  S07 --> S08
-  S03 --> S08
-  S08 --> S09
-  S05 --> S09
-  S06 --> S10
-  S09 --> S10 --> S11
+  S07 --> S14
+  S06 --> S14
+  S14 --> S10 --> S11
 ```
-Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
+Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were dropped, D8.)
 
 ## Steps
 
@@ -188,7 +186,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** S · 2–3 d
 
 ### S08 — Command line
-- **Kind:** feature · **Milestone:** M3 · **Status:** specced · **Spec:** [08-cli.md](specs/08-cli.md)
+- **Kind:** feature · **Milestone:** M3 · **Status:** dropped (D8, 2026-12-04) · **Spec:** [08-cli.md](specs/08-cli.md)
 - **Goal:** `duality list/apply/add/remove/current` manage the same library from a terminal.
 - **Scope:**
   - In: clap subcommands, exit codes 0/1/2, `--json`, confirmation on a TTY, completion generation
@@ -202,7 +200,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** S · 2–4 d
 
 ### S09 — Import/export
-- **Kind:** feature · **Milestone:** M4 · **Status:** specced · **Spec:** [09-import-export.md](specs/09-import-export.md)
+- **Kind:** feature · **Milestone:** M4 · **Status:** dropped (D8, 2026-12-04) · **Spec:** [09-import-export.md](specs/09-import-export.md)
 - **Goal:** A pair round-trips through a `.duality` zip, from both the GUI and the CLI.
 - **Scope:**
   - In: `core::archive` (zip, stored uncompressed), validation (traversal via `enclosed_name()`, allowlisted entries, 200 MB cap, manifest version), handling of ID and name collisions, GUI and CLI entry points
@@ -215,18 +213,33 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
   - [ ] A crafted `../evil` archive or an oversize archive is rejected and writes nothing
 - **Estimate:** M · 4–6 d
 
+### S14 — Scope cut
+- **Kind:** hardening · **Milestone:** M4 · **Status:** done · **Spec:** [14-scope-cut.md](specs/14-scope-cut.md)
+- **Goal:** The app and the docs match the GUI-only scope of D8.
+- **Scope:**
+  - In: remove the details pane's disabled **Export** button; update the docs (plan, brief, `AGENTS.md`, specs 10 and 11) for D8; delete the Unsplash roadmap spec
+  - Out: any other UI change
+- **Depends on:** S05, S07
+- **Brief refs:** D8
+- **Deliverables:** `data/resources/ui/window.ui` without Export; updated docs
+- **Acceptance criteria:**
+  - [x] The details pane shows only Apply and Delete
+  - [x] No doc still plans a CLI, `.duality` archives or Unsplash
+- **Estimate:** XS · < 0.5 d
+
 ### S10 — Packaging
 - **Kind:** release · **Milestone:** M4 · **Status:** specced · **Spec:** [10-packaging.md](specs/10-packaging.md)
-- **Goal:** `cargo deb` produces a `.deb` that installs, launches from the app grid and opens `.duality` files.
+- **Goal:** `cargo deb` produces a `.deb` that installs and launches from the app grid.
 - **Scope:**
-  - In: `.desktop` file, AppStream metainfo, icons, MIME type, completions, `[package.metadata.deb]`, `HANDLES_OPEN`
+  - In: `.desktop` file, AppStream metainfo, icons, `[package.metadata.deb]`, `HANDLES_OPEN` for images
+  - Out (D8): the `.duality` MIME type, shell completions
   - Out: PPA, Flatpak, Snap
-- **Depends on:** S01–S09
+- **Depends on:** S01–S07, S13, S14
 - **Brief refs:** §6 "Packaging"; §2 success criteria
 - **Deliverables:** files under `data/`, `scripts/build-deb.sh`, a `.deb`
 - **Acceptance criteria:**
   - [ ] lintian shows no errors. `desktop-file-validate` and `appstreamcli validate` pass.
-  - [ ] It installs, launches with its icon, and double-clicking a `.duality` file imports it. `apt remove` cleans up everything outside `$HOME`.
+  - [ ] It installs and launches with its icon. `apt remove` cleans up everything outside `$HOME`.
   - [ ] The website URL is confirmed (D3) before the metainfo ships
 - **Estimate:** S · 2–4 d
 
@@ -246,11 +259,13 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 
 ## Estimate summary
 - **Total:** 32–57 person-days (was 33–59 before S06 was narrowed), of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
-- **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S08 → S09 → S10 → S11 = 30.5–53 d. As a solo project this is almost the whole plan. S06 and S13 fit beside S07–S09.
+- **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S14 → S10 → S11. As a solo project this is almost the whole plan.
+- **After the D8 cut (2026-12-04):** S08 (2–4 d) and S09 (4–6 d) are dropped, so the total falls to about 26–47 person-days. S00–S07, S12, S13 and S14 are done; S10 (2–4 d) and S11 (4–7 d) remain.
 
 ## Not planned
-- Unsplash search and download: roadmap only (spec 90)
-- Importing macOS `.heic` light/dark wallpapers: decided against (spec 09)
+- Unsplash search and download: dropped (D8); the roadmap spec was deleted
+- Command line and `.duality` import/export: dropped (D8; specs 08 and 09 kept for the record)
+- Importing macOS `.heic` light/dark wallpapers: decided against (spec 09, before it was dropped)
 - Fit modes, lock screen and image editing: v1 non-goals
 - CI: none for now (project decision). Checks run locally in every step's acceptance criteria.
 - Translations: out of scope in S11
@@ -269,3 +284,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-04: S13 done. Shell draws every tested format except AVIF. Limits: 16384 px per side and 200 MB per file. Recorded in the spec 06 Decisions and in the brief.
 - 2026-12-04: S06 done. Drops onto the New Pair slots were checked by hand from Files, including the rejections. Review fixes are recorded in spec 06: sniffing by content, and the dialog's own toasts.
 - 2026-12-04: S07 done. Checked by hand on GNOME 51: the Settings listing, picking the pair from Settings, toggling, deleting and restarting. Review fixes are recorded in spec 07.
+- 2026-12-04: scope cut D8 (user decision): S08 (CLI) and S09 (import/export) dropped, and the Unsplash roadmap removed. S14 added and done: the Export button is removed and the docs updated. S10 now depends on S01–S07, S13 and S14, without the `.duality` MIME type or completions.

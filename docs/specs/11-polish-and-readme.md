@@ -34,10 +34,10 @@ v1.0 is ready: small usability features, robust error handling, and a complete `
 3. How it works: the GSettings keys, the folder layout, the background-properties XML and the manifest format
 4. Requirements: Ubuntu 26.10 or GNOME 51+
 5. Installation: `.deb`, and building from source
-6. Usage: a GUI walkthrough and CLI examples
+6. Usage: a GUI walkthrough
 7. Supported image formats
 8. Data locations, and how to remove all data
-9. Roadmap (Unsplash)
+9. Scope: what Duality deliberately doesn't do (no CLI, archives or online sources)
 10. Contributing (fmt, clippy, tests, the spec workflow) and License
 
 **Screenshots**: replace the HTML mockups with real captures of the app, and keep the mockup sources for history.
@@ -63,3 +63,6 @@ v1.0 is ready: small usability features, robust error handling, and a complete `
 
 ## Open questions
 None.
+
+## Changelog
+- 2026-12-04: the README drops the CLI examples and the Unsplash roadmap after the scope cut (plan D8).

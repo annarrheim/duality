@@ -93,7 +93,7 @@ How `sync_gnome_properties` works:
 - [x] Manually deleting `duality-*.xml` files and restarting Duality brings them back
 
 ## Decisions
-- **Show in GNOME Settings** is on by default for new pairs, in both the GUI and the CLI. `duality add --no-settings` opts out.
+- **Show in GNOME Settings** is on by default for new pairs. (The CLI opt-out `duality add --no-settings` was dropped with S08, plan D8.)
 - **Sync is separate from mutations** (2026-12-04). `Library` mutations don't write the Settings XML. Callers run `sync_gnome_properties()` afterwards: the GUI after each change and at startup, and the CLI after each command (S08). A failed XML write then shows as its own warning, never as a failed add, rename or delete. That repeats S04's lesson, where a pair that was added looked like it had failed. A full sync rewrites only the files that changed, so it stays cheap.
 - **The folder is injected** (2026-12-04). `with_gnome_properties(dir)` follows the `Library::open(root)` rule, so core never hard-codes `~/.local/share`. Tests use TempDirs.
 - **Manual XML escaping** (2026-12-04). Five entities are enough for text nodes, so no `quick-xml` dependency.

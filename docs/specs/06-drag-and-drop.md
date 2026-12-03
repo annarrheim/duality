@@ -18,13 +18,13 @@ Images dragged from Files (Nautilus) or another app can be dropped onto the Ligh
 - Dropping anywhere else: the rest of the New Pair dialog, the details pane previews, the gallery and the empty state (dropped from scope on 2026-12-03, see Decisions)
 - Multi-image drops and the **Swap** button, which only existed for 2-image drops
 - Dragging pairs *out* of Duality (possible later)
-- Remote URLs: only local files are accepted. Unsplash comes later.
+- Remote URLs: only local files are accepted.
 
 ## Design notes
 - Use one `gtk::DropTarget` per slot with the types `gdk::FileList` and `gio::File`. Check the file by sniffing its content type with `gio::File::query_info` and `standard::content-type`, through `core::images`.
 - Use the `enter`/`leave` signals, or `current-drop`, to toggle the CSS class.
 - Keep the parsing and validation in a small `ui::dnd` module: `fn image_from_drop(value) -> Result<PathBuf, DropError>`.
-- The image-type check goes in core (`core::images::is_supported(path)`), so the CLI can use it too. It follows the format rules decided in S13.
+- The image-type check goes in core (`core::images::is_supported(path)`), so all intake shares one check. It follows the format rules decided in S13.
 - After validation, the drop reuses the slot's existing intake path: the same function the file dialog result goes through.
 
 ## Interfaces (pinned for implementation)

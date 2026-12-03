@@ -13,12 +13,11 @@ Since GNOME 42, a desktop background can have a **light variant** and a **dark v
   2. Apply a pair by setting `picture-uri` and `picture-uri-dark` in one GSettings transaction
   3. A library of saved pairs (images copied, manifest versioned), shown as a gallery, newest first
   4. Optionally list each pair in **Settings › Appearance** through a `duality-*.xml` background-properties file
-  5. A command line (`duality list/apply/add/remove`) over the same library
-  6. Import/export a pair as a `.duality` archive
 - **Non-goals:**
   - Time-of-day or slideshow wallpapers, and switching the style at sunset (that's Night Theme Switcher's job)
   - Fit modes, lock-screen images, cropping or any image editing (v1)
-  - Online image sources in v1 (Unsplash is roadmap only)
+  - Online image sources (Unsplash dropped on 2026-12-04)
+  - A command line and `.duality` import/export (dropped on 2026-12-04, plan D8)
   - Any background daemon or Shell extension
   - Other desktops (KDE, Xfce) and older GNOME (< 42)
   - Flatpak/Snap packaging
@@ -138,9 +137,8 @@ Stages 00–01 are already done (about 1–2 days).
 ## 7. MVP and milestones
 - **MVP (stages 02–03):** Pick two images, click Apply, and the wallpaper follows the system style. The images are copied, so deleting the originals doesn't break it. This proves the platform mechanism works on Ubuntu 26.10 / GNOME 51.
 - **M2: usable app (04–06):** A library gallery that survives restarts, the New Pair dialog and details pane from the mockups, and drag and drop.
-- **M3: platform citizen (07–08):** Pairs appear in Settings › Appearance, and the CLI works on the same library.
-- **M4: shareable and shippable (09–11):** `.duality` import/export, an installable `.deb`, polish and a README with real screenshots.
-- **Later:** Unsplash integration (spec 90).
+- **M3: platform citizen (07):** Pairs appear in Settings › Appearance.
+- **M4: shippable (14, 10–11):** an installable `.deb`, polish and a README with real screenshots.
 
 ## 8. Risks and unknowns
 | Risk | Kind | Likelihood / impact | Mitigation |
@@ -166,3 +164,4 @@ Stages 00–01 are already done (about 1–2 days).
 - 2026-12-03: Ubuntu background spike passed; risk lowered.
 - 2026-12-03: author name settled as "Anler Hernández Peral <anler86+git@gmail.com>" everywhere; open question removed.
 - 2026-12-04: the image-format risk is settled by spike S13. GNOME Shell 51 draws JPEG, PNG, WebP, HEIC, JPEG XL, TIFF, BMP and SVG, and images up to 16K. It does not draw AVIF, although GTK previews it. `core::images` accepts the drawable formats, up to 16384 px per side and 200 MB. See the Decisions in spec 06.
+- 2026-12-04: scope cut (plan D8, user decision): the CLI, `.duality` import/export and the Unsplash roadmap are dropped to keep the app small. The rows about them in the glossary, dependency table and risks are kept for the record only.
