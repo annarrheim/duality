@@ -1,5 +1,7 @@
 //! GTK4 + libadwaita user interface.
 
+mod pair_object;
+mod thumbnail;
 mod window;
 
 use adw::prelude::*;

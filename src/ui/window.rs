@@ -6,7 +6,9 @@ use gtk::{gdk, gio, glib};
 use std::path::PathBuf;
 
 use duality::core::library::Library;
-use duality::core::wallpaper::GSettingsBackend;
+use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
+
+use super::pair_object::PairObject;
 
 #[derive(Debug, Clone, Copy)]
 enum Slot {
@@ -15,13 +17,15 @@ enum Slot {
 }
 
 mod imp {
-    use std::cell::RefCell;
+    use std::cell::{OnceCell, RefCell};
     use std::path::PathBuf;
 
     use adw::subclass::prelude::*;
-    use gtk::glib;
+    use gtk::{gio, glib};
 
-    #[derive(Debug, Default, gtk::CompositeTemplate)]
+    use duality::core::library::Library;
+
+    #[derive(Debug, gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/window.ui")]
     pub struct DualityWindow {
         #[template_child]
@@ -36,6 +40,25 @@ mod imp {
         pub dark_path: RefCell<Option<PathBuf>>,
         pub light_pending: RefCell<Option<PathBuf>>,
         pub dark_pending: RefCell<Option<PathBuf>>,
+        pub library: OnceCell<Library>,
+        pub store: gio::ListStore,
+    }
+
+    impl Default for DualityWindow {
+        fn default() -> Self {
+            Self {
+                toast_overlay: TemplateChild::default(),
+                light_picture: TemplateChild::default(),
+                dark_picture: TemplateChild::default(),
+                apply_button: TemplateChild::default(),
+                light_path: RefCell::default(),
+                dark_path: RefCell::default(),
+                light_pending: RefCell::default(),
+                dark_pending: RefCell::default(),
+                library: OnceCell::new(),
+                store: gio::ListStore::new::<super::PairObject>(),
+            }
+        }
     }
 
     #[gtk::template_callbacks]
@@ -72,7 +95,20 @@ mod imp {
         }
     }
 
-    impl ObjectImpl for DualityWindow {}
+    impl ObjectImpl for DualityWindow {
+        fn constructed(&self) {
+            self.parent_constructed();
+            let obj = self.obj();
+            let root = glib::user_data_dir().join("duality");
+            match Library::open(root) {
+                Ok(library) => {
+                    let _ = self.library.set(library);
+                    obj.reload();
+                }
+                Err(err) => obj.toast(&err.to_string()),
+            }
+        }
+    }
     impl WidgetImpl for DualityWindow {}
     impl WindowImpl for DualityWindow {}
     impl ApplicationWindowImpl for DualityWindow {}
@@ -89,6 +125,34 @@ glib::wrapper! {
 impl DualityWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
+    }
+
+    /// Rebuilds the store from the library, newest first.
+    #[allow(dead_code)] // used from S04 T4
+    pub fn reload(&self) {
+        let imp = self.imp();
+        imp.store.remove_all();
+        let Some(library) = imp.library.get() else {
+            return;
+        };
+        let pairs = match library.list() {
+            Ok(pairs) => pairs,
+            Err(err) => {
+                self.toast(&err.to_string());
+                return;
+            }
+        };
+        // Any error reading the current wallpaper means none is applied.
+        let (light, dark) = GSettingsBackend::new()
+            .and_then(|backend| backend.current())
+            .unwrap_or((None, None));
+        for pair in pairs {
+            let applied = light.is_some()
+                && dark.is_some()
+                && light.as_deref() == Some(pair.light_path().as_path())
+                && dark.as_deref() == Some(pair.dark_path().as_path());
+            imp.store.append(&PairObject::new(pair, applied));
+        }
     }
 
     pub fn toast(&self, message: &str) {
