@@ -1,7 +1,9 @@
 //! The pair library: manifests, pair types and slugs.
 
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 
+use gio::glib;
 use serde::{Deserialize, Serialize};
 
 use crate::core::wallpaper::WallpaperError;
@@ -136,8 +138,188 @@ pub fn slugify(name: &str) -> String {
 /// A folder of stored pairs.
 #[derive(Debug)]
 pub struct Library {
-    #[allow(dead_code)] // used by the methods added in later tasks
     root: PathBuf,
+}
+
+fn io_err(path: &Path) -> impl FnOnce(std::io::Error) -> LibraryError + '_ {
+    move |source| LibraryError::Io {
+        path: path.to_path_buf(),
+        source,
+    }
+}
+
+fn stored_name(src: &Path, base: &str) -> String {
+    match src.extension() {
+        Some(ext) => format!("{base}.{}", ext.to_string_lossy().to_lowercase()),
+        None => base.to_owned(),
+    }
+}
+
+fn file_name_lossy(src: &Path) -> String {
+    src.file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+}
+
+impl Library {
+    /// Opens (and creates) the library at `root`, removing leftover temporary folders.
+    ///
+    /// # Errors
+    /// `Io` if the folders cannot be created or read.
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
+        let library = Self { root: root.into() };
+        let pairs = library.pairs_dir();
+        fs::create_dir_all(&pairs).map_err(io_err(&pairs))?;
+        for entry in fs::read_dir(&pairs).map_err(io_err(&pairs))? {
+            let entry = entry.map_err(io_err(&pairs))?;
+            if entry.file_name().to_string_lossy().starts_with(".tmp-") {
+                // Best effort: a leftover we cannot remove must not block opening.
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+        Ok(library)
+    }
+
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    #[must_use]
+    pub fn pairs_dir(&self) -> PathBuf {
+        self.root.join("pairs")
+    }
+
+    fn read_pair(dir: &Path) -> Result<Pair> {
+        let file = dir.join(MANIFEST_FILE);
+        let json = fs::read_to_string(&file).map_err(io_err(&file))?;
+        let manifest = Manifest::from_json(&json)?;
+        Ok(Pair {
+            manifest,
+            dir: dir.to_path_buf(),
+        })
+    }
+
+    /// All valid pairs, newest first. Bad pair folders are skipped with a warning.
+    ///
+    /// # Errors
+    /// `Io` if the pairs folder cannot be read.
+    pub fn list(&self) -> Result<Vec<Pair>> {
+        let pairs_dir = self.pairs_dir();
+        let mut pairs = Vec::new();
+        for entry in fs::read_dir(&pairs_dir).map_err(io_err(&pairs_dir))? {
+            let entry = entry.map_err(io_err(&pairs_dir))?;
+            if entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            match Self::read_pair(&path) {
+                Ok(pair) => pairs.push(pair),
+                Err(e) => glib::g_warning!("duality", "skipping pair {}: {e}", path.display()),
+            }
+        }
+        pairs.sort_by_key(|p| std::cmp::Reverse(p.manifest.created));
+        Ok(pairs)
+    }
+
+    /// Looks up a pair by id.
+    ///
+    /// # Errors
+    /// `NotFound` for unknown or malformed ids, other errors if the manifest is unreadable.
+    pub fn get(&self, id: &str) -> Result<Pair> {
+        if id.is_empty() || id == "." || id == ".." || id.contains(['/', '\\']) {
+            return Err(LibraryError::NotFound(id.to_owned()));
+        }
+        let dir = self.pairs_dir().join(id);
+        if !dir.is_dir() {
+            return Err(LibraryError::NotFound(id.to_owned()));
+        }
+        Self::read_pair(&dir)
+    }
+
+    /// Copies both images into a new pair folder and returns the stored pair.
+    ///
+    /// # Errors
+    /// `ImageNotFound` if a source is not a file, `Io` on any file-system failure.
+    pub fn add(&self, name: &str, light_src: &Path, dark_src: &Path) -> Result<Pair> {
+        for src in [light_src, dark_src] {
+            if !src.is_file() {
+                return Err(LibraryError::ImageNotFound(src.to_path_buf()));
+            }
+        }
+        let pairs_dir = self.pairs_dir();
+        let slug = slugify(name);
+        let id = loop {
+            let id = format!("{slug}-{:06x}", glib::random_int() & 0xFF_FFFF);
+            if !pairs_dir.join(&id).exists() {
+                break id;
+            }
+        };
+        let tmp = pairs_dir.join(format!(".tmp-{id}"));
+        let result = Self::write_pair(&pairs_dir, &tmp, &id, name, light_src, dark_src);
+        if result.is_err() {
+            let _ = fs::remove_dir_all(&tmp);
+        }
+        result
+    }
+
+    fn write_pair(
+        pairs_dir: &Path,
+        tmp: &Path,
+        id: &str,
+        name: &str,
+        light_src: &Path,
+        dark_src: &Path,
+    ) -> Result<Pair> {
+        fs::create_dir(tmp).map_err(io_err(tmp))?;
+        let light_file = stored_name(light_src, "light");
+        let dark_file = stored_name(dark_src, "dark");
+        for (src, file) in [(light_src, &light_file), (dark_src, &dark_file)] {
+            let dest = tmp.join(file);
+            fs::copy(src, &dest).map_err(io_err(&dest))?;
+        }
+        let name = name.trim();
+        let name = if name.is_empty() {
+            light_src
+                .file_stem()
+                .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
+        } else {
+            name.to_owned()
+        };
+        let manifest = Manifest {
+            version: MANIFEST_VERSION,
+            id: id.to_owned(),
+            name,
+            created: jiff::Timestamp::now(),
+            light: ImageEntry {
+                file: light_file,
+                original_name: file_name_lossy(light_src),
+            },
+            dark: ImageEntry {
+                file: dark_file,
+                original_name: file_name_lossy(dark_src),
+            },
+            show_in_settings: true,
+        };
+        let manifest_path = tmp.join(MANIFEST_FILE);
+        fs::write(&manifest_path, manifest.to_json()).map_err(io_err(&manifest_path))?;
+        let dir = pairs_dir.join(id);
+        fs::rename(tmp, &dir).map_err(io_err(&dir))?;
+        Ok(Pair { manifest, dir })
+    }
+
+    /// Deletes a pair's folder.
+    ///
+    /// # Errors
+    /// `NotFound` for unknown ids, `Io` on file-system failure.
+    pub fn remove(&self, id: &str) -> Result<()> {
+        let pair = self.get(id)?;
+        let trash = self.pairs_dir().join(format!(".tmp-rm-{id}"));
+        fs::rename(&pair.dir, &trash).map_err(io_err(&trash))?;
+        fs::remove_dir_all(&trash).map_err(io_err(&trash))
+    }
 }
 
 #[cfg(test)]
@@ -209,5 +391,125 @@ mod tests {
         assert!(long.len() <= 32);
         assert!(!long.ends_with('-'));
         assert_ne!(long, "");
+    }
+
+    fn src(dir: &Path, name: &str) -> PathBuf {
+        let p = dir.join(name);
+        fs::write(&p, b"img").unwrap();
+        p
+    }
+
+    fn write_manifest(lib: &Library, id: &str, created: &str, version: u32) {
+        let dir = lib.pairs_dir().join(id);
+        fs::create_dir_all(&dir).unwrap();
+        let json = EXAMPLE
+            .replace("alpine-3f9c2a", id)
+            .replace("2026-11-28T10:24:00Z", created)
+            .replace("\"version\": 1", &format!("\"version\": {version}"));
+        fs::write(dir.join(MANIFEST_FILE), json).unwrap();
+    }
+
+    fn open_tmp() -> (tempfile::TempDir, Library) {
+        let td = tempfile::tempdir().unwrap();
+        let lib = Library::open(td.path().join("lib")).unwrap();
+        (td, lib)
+    }
+
+    #[test]
+    fn add_creates_files_with_lowercase_extensions() {
+        let (td, lib) = open_tmp();
+        let l = src(td.path(), "a.JPG");
+        let d = src(td.path(), "b.png");
+        let pair = lib.add(" Alpine ", &l, &d).unwrap();
+        assert_eq!(pair.name(), "Alpine");
+        assert!(pair.id().starts_with("alpine-"));
+        assert_eq!(pair.dir, lib.pairs_dir().join(pair.id()));
+        assert!(pair.dir.join("manifest.json").is_file());
+        assert!(pair.dir.join("light.jpg").is_file());
+        assert!(pair.dir.join("dark.png").is_file());
+        assert_eq!(pair.manifest.light.original_name, "a.JPG");
+        assert_eq!(lib.get(pair.id()).unwrap(), pair);
+    }
+
+    #[test]
+    fn add_empty_name_uses_light_stem() {
+        let (td, lib) = open_tmp();
+        let l = src(td.path(), "sunrise.jpg");
+        let d = src(td.path(), "night.jpg");
+        assert_eq!(lib.add("  ", &l, &d).unwrap().name(), "sunrise");
+    }
+
+    #[test]
+    fn list_is_newest_first() {
+        let (_td, lib) = open_tmp();
+        write_manifest(&lib, "old", "2026-01-01T00:00:00Z", 1);
+        write_manifest(&lib, "new", "2026-06-01T00:00:00Z", 1);
+        let ids: Vec<_> = lib
+            .list()
+            .unwrap()
+            .iter()
+            .map(|p| p.id().to_owned())
+            .collect();
+        assert_eq!(ids, ["new", "old"]);
+    }
+
+    #[test]
+    fn list_skips_bad_pairs() {
+        let (_td, lib) = open_tmp();
+        write_manifest(&lib, "good", "2026-01-01T00:00:00Z", 1);
+        write_manifest(&lib, "v2", "2026-01-01T00:00:00Z", 2);
+        let bad = lib.pairs_dir().join("bad");
+        fs::create_dir_all(&bad).unwrap();
+        fs::write(bad.join(MANIFEST_FILE), "not json").unwrap();
+        fs::write(lib.pairs_dir().join("file.txt"), "x").unwrap();
+        let pairs = lib.list().unwrap();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].id(), "good");
+    }
+
+    #[test]
+    fn get_unknown_is_not_found() {
+        let (_td, lib) = open_tmp();
+        assert!(matches!(lib.get("nope"), Err(LibraryError::NotFound(_))));
+        assert!(matches!(lib.get("../x"), Err(LibraryError::NotFound(_))));
+        assert!(matches!(lib.get(".."), Err(LibraryError::NotFound(_))));
+        assert!(matches!(lib.get(""), Err(LibraryError::NotFound(_))));
+    }
+
+    #[test]
+    fn remove_deletes_folder() {
+        let (td, lib) = open_tmp();
+        let l = src(td.path(), "a.jpg");
+        let d = src(td.path(), "b.jpg");
+        let pair = lib.add("x", &l, &d).unwrap();
+        lib.remove(pair.id()).unwrap();
+        assert!(!pair.dir.exists());
+        assert_eq!(lib.list().unwrap().len(), 0);
+        assert!(matches!(
+            lib.remove(pair.id()),
+            Err(LibraryError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn add_missing_source_leaves_no_tmp() {
+        let (td, lib) = open_tmp();
+        let l = src(td.path(), "a.jpg");
+        let missing = td.path().join("missing.jpg");
+        assert!(matches!(
+            lib.add("x", &l, &missing),
+            Err(LibraryError::ImageNotFound(p)) if p == missing
+        ));
+        assert_eq!(fs::read_dir(lib.pairs_dir()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn open_removes_tmp_folders() {
+        let td = tempfile::tempdir().unwrap();
+        let pairs = td.path().join("pairs");
+        fs::create_dir_all(pairs.join(".tmp-abc")).unwrap();
+        let lib = Library::open(td.path()).unwrap();
+        assert!(!pairs.join(".tmp-abc").exists());
+        assert_eq!(lib.root(), td.path());
     }
 }

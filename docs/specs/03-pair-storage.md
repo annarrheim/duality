@@ -172,7 +172,7 @@ The folder disappears from `list()` atomically. Anything left after a crash is c
    - a `version: 2` manifest gives `UnsupportedVersion(2)`;
    - invalid JSON gives `InvalidManifest`;
    - `slugify` cases pass: "Alpine" → "alpine", "Fotos de verano!" → "fotos-de-verano", "  " → "pair", "Ñandú" → "and", and a 50-char name is cut to ≤ 32 with no trailing '-'.
-2. [ ] **Library storage** — tier: sonnet — files: `src/core/library.rs` — uses: Interfaces, Key logic, Design decisions — done when `open`, `list`, `get`, `add` and `remove` are implemented and these unit tests pass on a `TempDir`:
+2. [x] **Library storage** — tier: sonnet — files: `src/core/library.rs` — uses: Interfaces, Key logic, Design decisions — done when `open`, `list`, `get`, `add` and `remove` are implemented and these unit tests pass on a `TempDir`:
    - add creates `pairs/<id>/{manifest.json, light.jpg, dark.png}` with lowercased extensions (sources `a.JPG`, `b.png`);
    - list is newest first: write two manifests with different `created` values;
    - a corrupt manifest folder and a `version: 2` folder are skipped while a valid pair is still listed;
