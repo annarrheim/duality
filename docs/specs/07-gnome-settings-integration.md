@@ -87,10 +87,10 @@ How `sync_gnome_properties` works:
 2. [x] **Call sync from the UI**: tier: sonnet. Files: `src/ui/window.rs`, `src/ui/new_pair_dialog.rs`. Uses: Interfaces (UI). Done when sync runs at startup and after every mutation, and build, fmt, clippy and test pass.
 
 ## Acceptance criteria
-- Turn the switch on, open Settings › Appearance, and the pair is listed with its light/dark thumbnail. Selecting it there changes the wallpaper.
-- Turn the switch off, reopen the Settings page, and the pair is gone
-- Deleting a pair removes its XML file
-- Manually deleting `duality-*.xml` files and restarting Duality brings them back
+- [x] Turn the switch on, open Settings › Appearance, and the pair is listed with its light/dark thumbnail. Selecting it there changes the wallpaper.
+- [x] Turn the switch off, reopen the Settings page, and the pair is gone
+- [x] Deleting a pair removes its XML file
+- [x] Manually deleting `duality-*.xml` files and restarting Duality brings them back
 
 ## Decisions
 - **Show in GNOME Settings** is on by default for new pairs, in both the GUI and the CLI. `duality add --no-settings` opts out.

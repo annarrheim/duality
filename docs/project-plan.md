@@ -174,7 +174,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** S · 1–2 d
 
 ### S07 — GNOME Settings integration
-- **Kind:** feature · **Milestone:** M3 · **Status:** in-progress · **Spec:** [07-gnome-settings-integration.md](specs/07-gnome-settings-integration.md)
+- **Kind:** feature · **Milestone:** M3 · **Status:** done · **Spec:** [07-gnome-settings-integration.md](specs/07-gnome-settings-integration.md)
 - **Goal:** Pairs with "Show in GNOME Settings" on appear in and work from Settings › Appearance.
 - **Scope:**
   - In: `gnome_props` XML renderer, `sync_gnome_properties()` run at startup and after every change, touching only `duality-*` files
@@ -183,8 +183,8 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Brief refs:** §2 feature 4; §6 "Background-properties XML"; S12's result
 - **Deliverables:** `src/core/gnome_props.rs` with snapshot, escaping and orphan tests
 - **Acceptance criteria:**
-  - [ ] Toggling, deleting and restarting keep the Settings list correct, as the spec describes
-  - [ ] Files without the `duality-` prefix are never touched (tested)
+  - [x] Toggling, deleting and restarting keep the Settings list correct, as the spec describes
+  - [x] Files without the `duality-` prefix are never touched (tested)
 - **Estimate:** S · 2–3 d
 
 ### S08 — Command line
@@ -268,3 +268,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-03: S06 narrowed to drag and drop onto the New Pair slots only (user decision). Estimate lowered from 2–4 to 1–2 days.
 - 2026-12-04: S13 done. Shell draws every tested format except AVIF. Limits: 16384 px per side and 200 MB per file. Recorded in the spec 06 Decisions and in the brief.
 - 2026-12-04: S06 done. Drops onto the New Pair slots were checked by hand from Files, including the rejections. Review fixes are recorded in spec 06: sniffing by content, and the dialog's own toasts.
+- 2026-12-04: S07 done. Checked by hand on GNOME 51: the Settings listing, picking the pair from Settings, toggling, deleting and restarting. Review fixes are recorded in spec 07.
