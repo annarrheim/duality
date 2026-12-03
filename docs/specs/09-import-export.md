@@ -44,3 +44,6 @@ A pair can be exported to a single `.duality` file and imported on another machi
 
 ## Open questions
 None.
+
+## Decisions
+- **The container stays zip, not HEIC** (2026-12-03). HEIC would move the untrusted-input risk into a more complex image decoder, re-encode the images with quality loss, and need the manifest kept in XMP metadata. Path traversal is handled with the `zip` crate's `enclosed_name()`. Importing macOS `.heic` light/dark wallpapers is not planned.

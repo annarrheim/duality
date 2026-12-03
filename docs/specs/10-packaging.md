@@ -20,7 +20,7 @@
 - A `[package.metadata.deb]` section in `Cargo.toml`:
   ```toml
   [package.metadata.deb]
-  maintainer = "Anler Hdez <anler86@gmail.com>"
+  maintainer = "Anler Hernández Peral <anler86+git@gmail.com>"
   depends = "$auto, libgtk-4-1, libadwaita-1-0"
   section = "graphics"
   assets = [

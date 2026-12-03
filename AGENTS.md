@@ -7,7 +7,7 @@ Duality is a GTK4/libadwaita desktop app for **Ubuntu 26.10 / GNOME Shell 51**. 
 
 - App ID: `io.github.annarrheim.Duality`, binary: `duality`
 - License: GPL-3.0-or-later
-- Maintainer: Anler Hdez <anler86@gmail.com>
+- Maintainer: Anler Hernández Peral <anler86+git@gmail.com>
 
 ## Where things are
 - `docs/spec.md`: overview, decisions, and the **stage index with status**. This is the source of truth.

@@ -10,7 +10,7 @@ use window::DualityWindow;
 pub const APP_ID: &str = "io.github.annarrheim.Duality";
 const APP_NAME: &str = "Duality";
 const WEBSITE: &str = "https://github.com/annarrheim/duality";
-const DEVELOPER: &str = "Anler Hdez";
+const DEVELOPER: &str = "Anler Hernández Peral";
 
 /// Builds the application and runs it. GTK never sees the process arguments,
 /// because those belong to the CLI (stage 08).

@@ -23,7 +23,7 @@ This file is the overview and the index. The detailed work is split into stage s
 | UI definitions | GTK `.ui` XML composite templates (no Blueprint) |
 | Gallery order | Newest first |
 | New-pair defaults | "Apply after adding" on, "Show in GNOME Settings" on |
-| Maintainer | Anler Hdez <anler86@gmail.com> |
+| Maintainer | Anler Hernández Peral <anler86+git@gmail.com> |
 
 ## Stages
 
