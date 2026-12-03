@@ -161,6 +161,9 @@ mod imp {
                         move |_, _| window.refresh_applied()
                     ),
                 );
+                // GSettings only emits `changed` for keys that were read at least once.
+                let _ = background.string("picture-uri");
+                let _ = background.string("picture-uri-dark");
                 self.background.replace(Some(background));
             }
             let root = glib::user_data_dir().join("duality");

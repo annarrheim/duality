@@ -4,8 +4,11 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::rc::Rc;
+use std::task::{Context, Poll, Waker};
 
 use duality::core::library::Pair;
 use gtk::glib;
@@ -146,19 +149,51 @@ fn to_texture(img: DecodedImage) -> gdk::Texture {
     .upcast()
 }
 
-async fn decode_texture(path: PathBuf) -> Result<gdk::Texture, String> {
-    gio::spawn_blocking(move || decode_scaled(&path))
-        .await
-        .map_err(|_| "thumbnail decoding task failed".to_string())?
-        .map(to_texture)
+/// Starts decoding immediately (not on first poll), so two calls run in parallel.
+fn decode_texture(path: PathBuf) -> impl Future<Output = Result<gdk::Texture, String>> {
+    let handle = gio::spawn_blocking(move || decode_scaled(&path));
+    async move {
+        handle
+            .await
+            .map_err(|_| "thumbnail decoding task failed".to_string())?
+            .map(to_texture)
+    }
 }
 
-type CacheMap = HashMap<String, (gdk::Texture, gdk::Texture)>;
+type Textures = (gdk::Texture, gdk::Texture);
+type LoadResult = Result<Textures, String>;
+
+/// A decode shared by every caller asking for the same pair.
+#[derive(Default)]
+struct Flight {
+    result: RefCell<Option<LoadResult>>,
+    wakers: RefCell<Vec<Waker>>,
+}
+
+struct WaitFlight(Rc<Flight>);
+
+impl Future for WaitFlight {
+    type Output = LoadResult;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<LoadResult> {
+        if let Some(result) = self.0.result.borrow().clone() {
+            return Poll::Ready(result);
+        }
+        self.0.wakers.borrow_mut().push(cx.waker().clone());
+        Poll::Pending
+    }
+}
+
+#[derive(Default)]
+struct CacheState {
+    done: HashMap<String, Textures>,
+    in_flight: HashMap<String, Rc<Flight>>,
+}
 
 /// Cache of decoded thumbnails keyed by pair id. Cheap to clone.
 #[derive(Clone, Default)]
 pub struct ThumbnailCache {
-    inner: Rc<RefCell<CacheMap>>,
+    inner: Rc<RefCell<CacheState>>,
 }
 
 impl ThumbnailCache {
@@ -166,39 +201,56 @@ impl ThumbnailCache {
         Self::default()
     }
 
-    pub fn get(&self, id: &str) -> Option<(gdk::Texture, gdk::Texture)> {
-        self.inner.borrow().get(id).cloned()
+    pub fn get(&self, id: &str) -> Option<Textures> {
+        self.inner.borrow().done.get(id).cloned()
     }
 
-    pub async fn load(&self, pair: &Pair) -> Result<(gdk::Texture, gdk::Texture), String> {
+    pub async fn load(&self, pair: &Pair) -> LoadResult {
         if let Some(hit) = self.get(pair.id()) {
             return Ok(hit);
         }
-        let (light, dark) = futures_join(
-            decode_texture(pair.light_path()),
-            decode_texture(pair.dark_path()),
-        )
-        .await;
-        let result = (light?, dark?);
+        let existing = self.inner.borrow().in_flight.get(pair.id()).cloned();
+        if let Some(flight) = existing {
+            return WaitFlight(flight).await;
+        }
+        let flight = Rc::new(Flight::default());
         self.inner
             .borrow_mut()
-            .insert(pair.id().to_string(), result.clone());
-        Ok(result)
+            .in_flight
+            .insert(pair.id().to_string(), flight.clone());
+
+        // Start both decodes before awaiting so they run in parallel.
+        let light = decode_texture(pair.light_path());
+        let dark = decode_texture(pair.dark_path());
+        let (light, dark) = (light.await, dark.await);
+        let result = light.and_then(|l| dark.map(|d| (l, d)));
+
+        {
+            let mut state = self.inner.borrow_mut();
+            // Only store the result if `remove` did not drop this flight meanwhile.
+            let still_current = state
+                .in_flight
+                .get(pair.id())
+                .is_some_and(|f| Rc::ptr_eq(f, &flight));
+            if still_current {
+                state.in_flight.remove(pair.id());
+                if let Ok(textures) = &result {
+                    state.done.insert(pair.id().to_string(), textures.clone());
+                }
+            }
+        }
+        flight.result.replace(Some(result.clone()));
+        for waker in flight.wakers.take() {
+            waker.wake();
+        }
+        result
     }
 
     pub fn remove(&self, id: &str) {
-        self.inner.borrow_mut().remove(id);
+        let mut state = self.inner.borrow_mut();
+        state.done.remove(id);
+        state.in_flight.remove(id);
     }
-}
-
-async fn futures_join<A, B>(a: A, b: B) -> (A::Output, B::Output)
-where
-    A: std::future::Future,
-    B: std::future::Future,
-{
-    let a = a.await;
-    let b = b.await;
-    (a, b)
 }
 
 #[cfg(test)]

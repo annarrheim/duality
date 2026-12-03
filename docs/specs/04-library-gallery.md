@@ -107,3 +107,11 @@ impl PairObject {
 
 ## Decisions
 - The gallery is sorted by date added, newest first.
+
+## Changelog
+- 2026-12-03: review fixes:
+  - New Pair emits `pair-added` and closes as soon as the add succeeds, and any apply error becomes a toast, so there are no lost or duplicate pairs;
+  - concurrent thumbnail loads for the same pair share one decode;
+  - `ThumbnailCache::remove` stops an in-flight load from re-caching a deleted pair;
+  - light and dark decode in parallel, because `spawn_blocking` is started eagerly;
+  - the window reads both background keys once so GSettings emits `changed`.

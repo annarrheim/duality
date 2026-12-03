@@ -240,30 +240,29 @@ impl NewPairDialog {
                     .map(|pair| pair.id().to_owned())
             })
             .await;
-            let result = match added {
-                Ok(Ok(id)) => Library::open(root)
-                    .and_then(|library| {
-                        let backend = GSettingsBackend::new()?;
-                        library.apply(&id, &backend)
-                    })
-                    .map(|()| id),
-                Ok(Err(err)) => Err(err),
+            let id = match added {
+                Ok(Ok(id)) => id,
+                Ok(Err(err)) => {
+                    this.toast_parent(&err.to_string());
+                    this.update_apply_sensitivity();
+                    return;
+                }
                 Err(_) => {
-                    this.toast_parent("Applying the wallpaper failed unexpectedly");
+                    this.toast_parent("Adding the pair failed unexpectedly");
                     this.update_apply_sensitivity();
                     return;
                 }
             };
-            match result {
-                Ok(id) => {
-                    this.toast_parent("Wallpaper applied");
-                    this.emit_by_name::<()>("pair-added", &[&id]);
-                    this.close();
-                }
-                Err(err) => {
-                    this.toast_parent(&err.to_string());
-                    this.update_apply_sensitivity();
-                }
+            // The pair is in the library now: always report it and close.
+            this.emit_by_name::<()>("pair-added", &[&id]);
+            this.close();
+            let applied = Library::open(root).and_then(|library| {
+                let backend = GSettingsBackend::new()?;
+                library.apply(&id, &backend)
+            });
+            match applied {
+                Ok(()) => this.toast_parent("Wallpaper applied"),
+                Err(err) => this.toast_parent(&err.to_string()),
             }
         });
     }
