@@ -17,7 +17,7 @@ pub const MANIFEST_FILE: &str = "manifest.json";
 /// Errors from the library.
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
-    #[error("{path}: {source}")]
+    #[error("{}", io_message(path, source))]
     Io {
         path: PathBuf,
         #[source]
@@ -35,6 +35,19 @@ pub enum LibraryError {
     EmptyName,
     #[error(transparent)]
     Wallpaper(#[from] WallpaperError),
+}
+
+fn io_message(path: &Path, source: &std::io::Error) -> String {
+    use std::io::ErrorKind;
+    match source.kind() {
+        ErrorKind::StorageFull => {
+            format!("Not enough disk space to write {}", path.display())
+        }
+        ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => {
+            format!("{} isn't writable", path.display())
+        }
+        _ => format!("{}: {source}", path.display()),
+    }
 }
 
 pub type Result<T, E = LibraryError> = std::result::Result<T, E>;
@@ -586,6 +599,25 @@ impl Library {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn io_error_messages_are_friendly() {
+        use std::io::{Error, ErrorKind};
+        let mk = |k| {
+            LibraryError::Io {
+                path: PathBuf::from("/x/y"),
+                source: Error::from(k),
+            }
+            .to_string()
+        };
+        assert_eq!(
+            mk(ErrorKind::StorageFull),
+            "Not enough disk space to write /x/y"
+        );
+        assert_eq!(mk(ErrorKind::PermissionDenied), "/x/y isn't writable");
+        assert_eq!(mk(ErrorKind::ReadOnlyFilesystem), "/x/y isn't writable");
+        assert!(mk(ErrorKind::NotFound).starts_with("/x/y: "));
+    }
+
     use super::*;
     use crate::core::wallpaper::MemoryBackend;
 

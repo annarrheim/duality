@@ -53,6 +53,18 @@ pub trait WallpaperBackend {
     /// # Errors
     /// Backend specific failures.
     fn current(&self) -> Result<(Option<PathBuf>, Option<PathBuf>)>;
+
+    /// Returns the raw `picture-uri` and `picture-uri-dark` values.
+    ///
+    /// # Errors
+    /// Backend specific failures.
+    fn current_uris(&self) -> Result<(String, String)>;
+
+    /// Writes the raw values with no file checks (exact undo).
+    ///
+    /// # Errors
+    /// `Write` if the settings could not be written.
+    fn set_uris(&self, light: &str, dark: &str) -> Result<()>;
 }
 
 fn check_files(light: &Path, dark: &Path) -> Result<()> {
@@ -89,6 +101,24 @@ impl GSettingsBackend {
 impl WallpaperBackend for GSettingsBackend {
     fn apply(&self, light: &Path, dark: &Path) -> Result<()> {
         check_files(light, dark)?;
+        self.set_uris(&path_to_uri(light), &path_to_uri(dark))
+    }
+
+    fn current(&self) -> Result<(Option<PathBuf>, Option<PathBuf>)> {
+        Ok((
+            uri_to_path(&self.settings.string(KEY_LIGHT)),
+            uri_to_path(&self.settings.string(KEY_DARK)),
+        ))
+    }
+
+    fn current_uris(&self) -> Result<(String, String)> {
+        Ok((
+            self.settings.string(KEY_LIGHT).to_string(),
+            self.settings.string(KEY_DARK).to_string(),
+        ))
+    }
+
+    fn set_uris(&self, light: &str, dark: &str) -> Result<()> {
         for key in [KEY_LIGHT, KEY_DARK] {
             if !self.settings.is_writable(key) {
                 return Err(WallpaperError::Write(format!(
@@ -99,8 +129,8 @@ impl WallpaperBackend for GSettingsBackend {
         self.settings.delay();
         let result = self
             .settings
-            .set_string(KEY_LIGHT, &path_to_uri(light))
-            .and_then(|()| self.settings.set_string(KEY_DARK, &path_to_uri(dark)));
+            .set_string(KEY_LIGHT, light)
+            .and_then(|()| self.settings.set_string(KEY_DARK, dark));
         if let Err(err) = result {
             self.settings.revert();
             return Err(WallpaperError::Write(err.to_string()));
@@ -110,19 +140,12 @@ impl WallpaperBackend for GSettingsBackend {
         gio::Settings::sync();
         Ok(())
     }
-
-    fn current(&self) -> Result<(Option<PathBuf>, Option<PathBuf>)> {
-        Ok((
-            uri_to_path(&self.settings.string(KEY_LIGHT)),
-            uri_to_path(&self.settings.string(KEY_DARK)),
-        ))
-    }
 }
 
 /// In-memory backend for tests.
 #[derive(Default)]
 pub struct MemoryBackend {
-    state: RefCell<(Option<PathBuf>, Option<PathBuf>)>,
+    state: RefCell<(String, String)>,
     fail: bool,
 }
 
@@ -148,12 +171,25 @@ impl WallpaperBackend for MemoryBackend {
         if self.fail {
             return Err(WallpaperError::Write("simulated failure".to_string()));
         }
-        *self.state.borrow_mut() = (Some(light.to_path_buf()), Some(dark.to_path_buf()));
+        *self.state.borrow_mut() = (path_to_uri(light), path_to_uri(dark));
         Ok(())
     }
 
     fn current(&self) -> Result<(Option<PathBuf>, Option<PathBuf>)> {
+        let state = self.state.borrow();
+        Ok((uri_to_path(&state.0), uri_to_path(&state.1)))
+    }
+
+    fn current_uris(&self) -> Result<(String, String)> {
         Ok(self.state.borrow().clone())
+    }
+
+    fn set_uris(&self, light: &str, dark: &str) -> Result<()> {
+        if self.fail {
+            return Err(WallpaperError::Write("simulated failure".to_string()));
+        }
+        *self.state.borrow_mut() = (light.to_string(), dark.to_string());
+        Ok(())
     }
 }
 
@@ -216,5 +252,33 @@ mod tests {
             MemoryBackend::failing().apply(&l, &d),
             Err(WallpaperError::Write(_))
         ));
+    }
+
+    #[test]
+    fn memory_backend_uris_round_trip() {
+        let b = MemoryBackend::new();
+        assert_eq!(b.current_uris().unwrap(), (String::new(), String::new()));
+        b.set_uris("resource:///x", "").unwrap();
+        assert_eq!(
+            b.current_uris().unwrap(),
+            ("resource:///x".to_string(), String::new())
+        );
+        assert_eq!(b.current().unwrap().1, None);
+        assert!(matches!(
+            MemoryBackend::failing().set_uris("a", "b"),
+            Err(WallpaperError::Write(_))
+        ));
+    }
+
+    #[test]
+    fn apply_stores_file_uris() {
+        let (_dir, l, d) = two_files();
+        let b = MemoryBackend::new();
+        b.apply(&l, &d).unwrap();
+        assert_eq!(
+            b.current_uris().unwrap(),
+            (path_to_uri(&l), path_to_uri(&d))
+        );
+        assert!(b.current_uris().unwrap().0.starts_with("file://"));
     }
 }
