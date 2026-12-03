@@ -166,7 +166,7 @@ The folder disappears from `list()` atomically. Anything left after a crash is c
 
 ## Tasks
 <!-- Tier: haiku | sonnet | opus -->
-1. [ ] **Types and manifest** — tier: sonnet — files: `Cargo.toml`, `src/core/mod.rs`, `src/core/library.rs` (new) — uses: Interfaces — done when all of the following are in place:
+1. [x] **Types and manifest** — tier: sonnet — files: `Cargo.toml`, `src/core/mod.rs`, `src/core/library.rs` (new) — uses: Interfaces — done when all of the following are in place:
    - `ImageEntry`, `Manifest`, `Pair`, `LibraryError`, `Result` and `slugify` exist, and `Library` has a stub only for what is needed to compile;
    - a serde round-trip test passes, using the example manifest from Scope verbatim;
    - a `version: 2` manifest gives `UnsupportedVersion(2)`;
