@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents working on **Duality**. Read this first, then the spec for the stage you're working on.
+Guidance for AI coding agents working on **Duality**. Read this first, then the plan entry and the spec for the step you're working on.
 
 ## What this is
 Duality is a GTK4/libadwaita desktop app for **Ubuntu 26.10 / GNOME Shell 51**. Users pick images from disk and save them as **light/dark wallpaper pairs**. A pair follows the system style: Duality sets `org.gnome.desktop.background` `picture-uri` (light) and `picture-uri-dark` (dark), and GNOME Shell switches between them by itself. There is **no daemon**.
@@ -10,17 +10,23 @@ Duality is a GTK4/libadwaita desktop app for **Ubuntu 26.10 / GNOME Shell 51**. 
 - Maintainer: Anler Hernández Peral <anler86+git@gmail.com>
 
 ## Where things are
-- `docs/spec.md`: overview, decisions, and the **stage index with status**. This is the source of truth.
-- `docs/specs/NN-*.md`: one spec per stage, each with Goal, Depends on, Scope/Out of scope, Design notes, Tasks, Acceptance criteria and Decisions/Open questions
+- `docs/project-brief.md`: the why. Goal, prior art, glossary, dependency estimates, risks and open questions.
+- `docs/project-plan.md`: the what and when. Ordered steps `S00`, `S01`, … with dependencies, acceptance criteria, estimates and **status**, plus the project-wide **Decisions** table. **This is the source of truth for progress.**
+- `docs/specs/NN-<slug>.md`: the how. One implementation spec per step: step `SNN` ↔ `docs/specs/NN-<slug>.md` (e.g. S02 ↔ `02-wallpaper-setter.md`). Older specs say "stage NN", which means step `SNN`. Each spec has Goal, Depends on, Scope/Out of scope, Design notes, Tasks, Acceptance criteria and Decisions/Open questions. New specs use the same naming and sections.
+- `docs/specs/90-roadmap-unsplash.md`: unscheduled roadmap idea, not a plan step.
 - `docs/screenshots/`: UI mockups (`library-light.png`, `new-pair-dark.png`). The HTML sources are in `docs/screenshots/src/`; regenerate the PNGs with `docs/screenshots/src/render.sh`.
 
-## How to work: stage by stage
-1. Work on **one stage at a time**, in order (00 → 11). Check that a stage's dependencies are **done** in `docs/spec.md` before starting it.
-2. Stay within the spec's **Scope**. Anything listed under **Out of scope** belongs to a later stage, so don't pull it in early.
-3. Tick the spec's task checkboxes as you go.
-4. A stage is **done** only when every acceptance criterion passes. Then set its status to `done` in the `docs/spec.md` table.
-5. If you hit a decision the spec doesn't cover, ask the user and record the answer in that spec's **Decisions** section. Record project-wide decisions in the table in `docs/spec.md` too.
-6. Don't add features that aren't in the spec. Propose them instead.
+Pipeline: brief → plan → spec → code. When the brief changes, update the plan. When a step is about to start and has no spec, write its spec first.
+
+## How to work: step by step
+1. Work on **one step at a time**. Pick the next step from `docs/project-plan.md`: its **Depends on** steps must all be `done` there. Follow the dependency graph, not the numbers (e.g. S13 comes before S06).
+2. A step without a spec gets one first (`docs/specs/NN-<slug>.md`). Then set its plan status to `specced`. Spike steps may skip the spec, because their deliverable is a recorded decision.
+3. When you start a step, set its status to `in-progress` in the plan.
+4. Stay within the spec's **Scope**. Anything listed under **Out of scope** belongs to a later step, so don't pull it in early.
+5. Tick the spec's task checkboxes as you go.
+6. A step is **done** only when every acceptance criterion in its spec and in its plan entry passes. Then tick the plan entry's criteria and set its status to `done`. Never rewrite a `done` step; record corrections as a new step.
+7. If you hit a decision the spec doesn't cover, ask the user and record the answer in that spec's **Decisions** section. Record project-wide decisions in the plan's **Decisions** table too, and below under *Decisions to respect* if agents must follow them.
+8. Don't add features or steps that aren't in the plan. Propose them instead. New steps take the next free ID; never renumber.
 
 ## Decisions to respect
 | Topic | Decision |
@@ -57,12 +63,12 @@ data/            resources (.ui, css), .desktop, metainfo, icons, mime
 ```sh
 cargo build
 cargo run                       # GUI
-cargo run -- list               # CLI (from stage 08)
+cargo run -- list               # CLI (from S08)
 cargo fmt --check
 cargo clippy -- -D warnings
 cargo test
 ```
-All four checks (build, fmt, clippy, test) must pass before a stage is done.
+All four checks (build, fmt, clippy, test) must pass before a step is done.
 
 Useful for manual testing:
 ```sh
@@ -79,4 +85,4 @@ gsettings set org.gnome.desktop.interface color-scheme prefer-dark   # or: defau
 ## Style
 - Follow GNOME HIG and libadwaita patterns: `adw::ToastOverlay` for feedback, `adw::AlertDialog` for confirmations, `adw::StatusPage` for empty states.
 - Use `rustfmt` defaults. Clippy `pedantic` warns, and noisy lints may be relaxed with a reason.
-- Commit messages: imperative mood, prefixed with the stage, e.g. `02: add GSettings wallpaper backend`.
+- Commit messages: imperative mood, prefixed with the step number without the `S`, e.g. `02: add GSettings wallpaper backend`. Planning-only changes use `docs:`.

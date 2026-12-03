@@ -1,0 +1,261 @@
+# Duality — plan
+
+_Last updated: 2026-12-03 · Brief: [project-brief.md](project-brief.md)_
+
+## Overview
+The biggest platform risk is settled: the Ubuntu background spike (S12) passed. So the plan goes straight into the MVP: apply a light/dark pair (S02), then make it survive deleted originals (S03). After that it builds the usable app (gallery, New Pair dialog, drag and drop), then the platform integration (GNOME Settings, CLI), and last the shareable, shippable v1 (archives, `.deb`, polish). One small, time-boxed spike on image formats (S13) runs before image intake is designed in S06. The work is one developer, in sequence. The only real parallelism is S06 next to S07–S09.
+
+## Decisions
+| # | Question (from brief) | Decision | Why |
+|---|-----------------------|----------|-----|
+| D1 | How do plan steps relate to the existing stages 00–11? | Step `Snn` **is** stage `nn`. Specs keep their existing names `docs/specs/NN-<slug>.md`. New steps take S12 and up. | Specs for every stage already exist and are linked from `AGENTS.md`. Renaming them would only add churn. New specs follow the same `NN-<slug>.md` naming. |
+| D2 | Where does step status live? | **This plan** is the source of truth for status and project-wide decisions. `docs/spec.md` was removed on 2026-12-03, and its content was folded into `AGENTS.md`, the brief and this plan. | One status table, not two |
+| D3 | Website/repository URL (brief §9) | Keep the placeholder `https://github.com/annarrheim/duality` for now. It must be confirmed before S10, because the AppStream metainfo publishes it. | It doesn't change the shape of the plan. It only blocks the release. |
+| D4 | Distribution beyond `.deb` (brief §9) | No: no PPA or Flathub in v1 | Already a project decision (`AGENTS.md`) and a brief non-goal |
+| D5 | Supported GNOME range (brief §9) | Ubuntu 26.10 / GNOME 51 only. The README says "GNOME 51+". | This is the only environment that is tested |
+| D6 | Unsplash key model (brief §9) | Deferred with the roadmap (spec 90) | Not scheduled |
+| D7 | Image-format risk (brief §8) | Add **S13**, a spike before S06 (proposed) | It decides which formats `core::images` accepts. Cheap to check, expensive to discover after release. |
+
+## Milestones
+| Milestone | Outcome | Steps | Estimate |
+|-----------|---------|-------|----------|
+| Foundation | Repo, empty window, platform risk settled | S00, S01, S12 | 1.7–3.5 d (mostly done) |
+| MVP | A chosen pair is applied, follows the style, and survives deleted originals | S02, S03 | 6–11 d |
+| M2: usable app | Gallery, New Pair dialog and details pane, drag and drop | S13, S04, S05, S06 | 11.5–20 d |
+| M3: platform citizen | Pairs listed in GNOME Settings, and a CLI on the same library | S07, S08 | 4–7 d |
+| M4: shareable and shippable | `.duality` archives, `.deb`, polish and README | S09, S10, S11 | 10–17 d |
+
+## Dependency graph
+```mermaid
+graph LR
+  S00 --> S01 --> S02 --> S03 --> S04 --> S05
+  S12 -.-> S02
+  S05 --> S06
+  S13 --> S06
+  S05 --> S07
+  S03 --> S07
+  S07 --> S08
+  S03 --> S08
+  S08 --> S09
+  S05 --> S09
+  S06 --> S10
+  S09 --> S10 --> S11
+```
+Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
+
+## Steps
+
+### S00 — Repository setup
+- **Kind:** foundation · **Milestone:** Foundation · **Status:** done · **Spec:** [00-repository-setup.md](specs/00-repository-setup.md)
+- **Goal:** In a fresh git repository, `cargo build`, `fmt`, `clippy` and `test` all pass.
+- **Scope:**
+  - In: Cargo package, lib and bin targets, LICENSE, README skeleton, toolchain pin
+  - Out: CI, any GTK code
+- **Depends on:** —
+- **Brief refs:** §2 constraints
+- **Deliverables:** `Cargo.toml`, `src/lib.rs`, `src/main.rs`, `LICENSE`, `README.md`, `rust-toolchain.toml`
+- **Acceptance criteria:**
+  - [x] The four checks pass, and the initial commit exists
+- **Estimate:** XS · 0.5–1 d
+
+### S01 — Hello GTK
+- **Kind:** foundation · **Milestone:** Foundation · **Status:** in-progress · **Spec:** [01-hello-gtk.md](specs/01-hello-gtk.md)
+- **Goal:** `cargo run` opens an empty libadwaita Duality window that follows the system style.
+- **Scope:**
+  - In: `adw::Application`, `DualityWindow` template in a GResource, primary menu (About, Quit), Ctrl+Q and Ctrl+W, empty state
+  - Out: wallpaper logic, `.desktop` file and icons (S10)
+- **Depends on:** S00
+- **Brief refs:** §6 "Native GNOME UI toolkit"
+- **Deliverables:** `build.rs`, `data/resources/`, `src/ui/{mod,window}.rs`
+- **Acceptance criteria:**
+  - [x] fmt, clippy and test pass
+  - [ ] Checked by hand: header bar, menu and empty state shown. Switches to dark and back live. About and Quit work.
+- **Estimate:** S · 1–2 d (code is committed; only the manual check is left)
+
+### S12 — Spike: Ubuntu background handling
+- **Kind:** spike · **Milestone:** Foundation · **Status:** done · **Spec:** — (recorded in the brief, §2 Assumptions and §8)
+- **Goal:** Find out whether Ubuntu 26.10 honors `picture-uri-dark` and user-folder background-properties XML.
+- **Scope:**
+  - In: hand-written `duality-test.xml`, `gsettings` toggles
+  - Out: any code
+- **Depends on:** —
+- **Brief refs:** risk "Ubuntu's patched GNOME"
+- **Deliverables:** a recorded decision: the platform mechanism works
+- **Acceptance criteria:**
+  - [x] The pair appears in Settings › Appearance after reopening it (no logout), can be selected, and follows the style
+- **Estimate:** XS · 0.2–0.5 d
+
+### S02 — Wallpaper setter
+- **Kind:** feature · **Milestone:** MVP · **Status:** specced · **Spec:** [02-wallpaper-setter.md](specs/02-wallpaper-setter.md)
+- **Goal:** Pick a light and a dark image, click Apply, and the wallpaper follows the system style.
+- **Scope:**
+  - In: `WallpaperBackend` trait, `GSettingsBackend` and `MemoryBackend`, two slots with file dialogs, Apply, toasts
+  - Out: copying files (S03), saving or naming pairs
+- **Depends on:** S01 (S12 de-risked it)
+- **Brief refs:** §2 feature 2; §6 "Settings store access"
+- **Deliverables:** `src/core/wallpaper.rs` with unit tests, slot UI in the window
+- **Acceptance criteria:**
+  - [ ] Apply changes the wallpaper, and `picture-uri-dark` holds the dark URI
+  - [ ] Toggling the style swaps the image. Paths with spaces or accents work.
+  - [ ] `cargo test` touches no real GSettings
+- **Estimate:** S · 2–4 d
+
+### S03 — Pair storage
+- **Kind:** feature · **Milestone:** MVP · **Status:** specced · **Spec:** [03-pair-storage.md](specs/03-pair-storage.md)
+- **Goal:** An applied selection is saved as a pair of copied images, so deleting the originals doesn't break the wallpaper.
+- **Scope:**
+  - In: `Pair`, versioned `Manifest`, `Library` (open, list, get, add, remove, apply, applied), atomic writes
+  - Out: gallery UI (S04), Settings XML (S07)
+- **Depends on:** S02
+- **Brief refs:** §2 feature 3; §6 "Pair storage (library)"
+- **Deliverables:** `src/core/library.rs` with tests on a `TempDir`. The GUI calls `add` then `apply`.
+- **Acceptance criteria:**
+  - [ ] Deleting the original files leaves the wallpaper working
+  - [ ] A simulated crash mid-add leaves no partial pair folder
+- **Estimate:** M · 4–7 d
+
+### S13 — Spike: wallpaper image formats
+- **Kind:** spike · **Milestone:** M2 · **Status:** todo · **Spec:** —
+- **Goal:** Decide which image formats and sizes `core::images` accepts, based on what GNOME Shell 51 on Ubuntu 26.10 actually draws as a background.
+- **Scope:**
+  - In: try JPEG, PNG, WebP, AVIF, HEIC, JXL, SVG, TIFF, and an 8K+ image, by setting them with `gsettings` and previewing them in GTK. Note time-to-draw and memory for the large one.
+  - Out: production code, image conversion
+- **Depends on:** — (must finish before S06)
+- **Brief refs:** risk "Image formats GTK can preview but Shell can't draw"; §6 "Image decoding and previews"
+- **Deliverables:** a format table and a size limit, recorded under Decisions in `06-drag-and-drop.md` (where `core::images` is introduced), plus a line in the brief
+- **Acceptance criteria:**
+  - [ ] Every tested format is marked as working in Shell, previewing in GTK, or both
+  - [ ] The allowed list and the maximum dimensions/size are written down
+- **Estimate:** XS · 0.5–1 d
+
+### S04 — Library gallery
+- **Kind:** feature · **Milestone:** M2 · **Status:** specced · **Spec:** [04-library-gallery.md](specs/04-library-gallery.md)
+- **Goal:** Saved pairs appear in a grid that survives restarts, and each can be applied or deleted.
+- **Scope:**
+  - In: `PairObject` and `ListStore`, a `GridView` with split thumbnails, an Applied badge kept in sync with outside changes, a simple side pane, delete confirmation, the empty state, and the New Pair button opening a plain dialog
+  - Out: the polished dialog and details pane (S05), drag and drop (S06)
+- **Depends on:** S03
+- **Brief refs:** §2 feature 3
+- **Deliverables:** gallery widgets and templates
+- **Acceptance criteria:**
+  - [ ] 3 pairs persist across a restart, and the badge follows Apply and outside changes
+  - [ ] Delete removes the pair from disk and from the grid
+  - [ ] Scrolling stays smooth with 50 pairs (thumbnails load asynchronously)
+- **Estimate:** M · 4–7 d
+
+### S05 — New Pair dialog and details pane
+- **Kind:** feature · **Milestone:** M2 · **Status:** specced · **Spec:** [05-new-pair-and-details.md](specs/05-new-pair-and-details.md)
+- **Goal:** The UI flows from the mockups work: create, rename, replace images, and apply from the details pane.
+- **Scope:**
+  - In: `adw::Dialog` New Pair with name, slots and switches. A details pane with mini-desktop previews, rename, replace image, Apply/Export/Delete, and a breakpoint at 360 px.
+  - Out: drag and drop (S06), image editing, working Export (S09)
+- **Depends on:** S04
+- **Brief refs:** §2 feature 1
+- **Deliverables:** dialog and details templates, plus `Library` rename/replace with tests
+- **Acceptance criteria:**
+  - [ ] "Apply after adding" off adds the pair without applying it
+  - [ ] A rename survives a restart. Replacing the dark image of the applied pair shows the new image at once in dark mode.
+  - [ ] Usable at 360 px wide
+- **Estimate:** M · 5–8 d
+
+### S06 — Drag and drop
+- **Kind:** feature · **Milestone:** M2 · **Status:** specced · **Spec:** [06-drag-and-drop.md](specs/06-drag-and-drop.md)
+- **Goal:** Images dragged from Files work on the slots, the previews and the gallery.
+- **Scope:**
+  - In: the drop-target table from the spec, hover styling, Swap, and `core::images` as the single intake point using S13's rules
+  - Out: dragging pairs out, remote URLs
+- **Depends on:** S05, S13
+- **Brief refs:** §2 feature 1; risk "Image formats…"
+- **Deliverables:** `src/core/images.rs` with tests, and drop targets in the UI
+- **Acceptance criteria:**
+  - [ ] Single and double drops fill the right slots. A `.txt` file is rejected with a toast.
+  - [ ] Dropping onto a details preview confirms first, then replaces the image
+  - [ ] Formats outside S13's list are rejected with a clear message
+- **Estimate:** S · 2–4 d
+
+### S07 — GNOME Settings integration
+- **Kind:** feature · **Milestone:** M3 · **Status:** specced · **Spec:** [07-gnome-settings-integration.md](specs/07-gnome-settings-integration.md)
+- **Goal:** Pairs with "Show in GNOME Settings" on appear in and work from Settings › Appearance.
+- **Scope:**
+  - In: `gnome_props` XML renderer, `sync_gnome_properties()` run at startup and after every change, touching only `duality-*` files
+  - Out: system folders
+- **Depends on:** S03, S05
+- **Brief refs:** §2 feature 4; §6 "Background-properties XML"; S12's result
+- **Deliverables:** `src/core/gnome_props.rs` with snapshot, escaping and orphan tests
+- **Acceptance criteria:**
+  - [ ] Toggling, deleting and restarting keep the Settings list correct, as the spec describes
+  - [ ] Files without the `duality-` prefix are never touched (tested)
+- **Estimate:** S · 2–3 d
+
+### S08 — Command line
+- **Kind:** feature · **Milestone:** M3 · **Status:** specced · **Spec:** [08-cli.md](specs/08-cli.md)
+- **Goal:** `duality list/apply/add/remove/current` manage the same library from a terminal.
+- **Scope:**
+  - In: clap subcommands, exit codes 0/1/2, `--json`, confirmation on a TTY, completion generation
+  - Out: import/export (S09), any daemon
+- **Depends on:** S03, S07
+- **Brief refs:** §2 feature 5; §6 "CLI parsing"
+- **Deliverables:** `src/cli.rs`, dispatch in `main.rs`, `assert_cmd` tests with a temporary `XDG_DATA_HOME`
+- **Acceptance criteria:**
+  - [ ] The spec's add/list/remove/apply scenarios pass, and `list --json` parses
+  - [ ] The GUI reflects CLI changes within about a second
+- **Estimate:** S · 2–4 d
+
+### S09 — Import/export
+- **Kind:** feature · **Milestone:** M4 · **Status:** specced · **Spec:** [09-import-export.md](specs/09-import-export.md)
+- **Goal:** A pair round-trips through a `.duality` zip, from both the GUI and the CLI.
+- **Scope:**
+  - In: `core::archive` (zip, stored uncompressed), validation (traversal via `enclosed_name()`, allowlisted entries, 200 MB cap, manifest version), handling of ID and name collisions, GUI and CLI entry points
+  - Out: bundles of several pairs, HEIC containers (decided in spec 09)
+- **Depends on:** S05, S08
+- **Brief refs:** §2 feature 6; §6 "Archive read/write"; risk "malicious `.duality`"
+- **Deliverables:** `src/core/archive.rs` with tests on crafted archives, Export/Import actions, CLI subcommands
+- **Acceptance criteria:**
+  - [ ] Export, delete and import give an identical pair. Importing twice gives "Alpine (2)".
+  - [ ] A crafted `../evil` archive or an oversize archive is rejected and writes nothing
+- **Estimate:** M · 4–6 d
+
+### S10 — Packaging
+- **Kind:** release · **Milestone:** M4 · **Status:** specced · **Spec:** [10-packaging.md](specs/10-packaging.md)
+- **Goal:** `cargo deb` produces a `.deb` that installs, launches from the app grid and opens `.duality` files.
+- **Scope:**
+  - In: `.desktop` file, AppStream metainfo, icons, MIME type, completions, `[package.metadata.deb]`, `HANDLES_OPEN`
+  - Out: PPA, Flatpak, Snap
+- **Depends on:** S01–S09
+- **Brief refs:** §6 "Packaging"; §2 success criteria
+- **Deliverables:** files under `data/`, `scripts/build-deb.sh`, a `.deb`
+- **Acceptance criteria:**
+  - [ ] lintian shows no errors. `desktop-file-validate` and `appstreamcli validate` pass.
+  - [ ] It installs, launches with its icon, and double-clicking a `.duality` file imports it. `apt remove` cleans up everything outside `$HOME`.
+  - [ ] The website URL is confirmed (D3) before the metainfo ships
+- **Estimate:** S · 2–4 d
+
+### S11 — Polish and README
+- **Kind:** hardening · **Milestone:** M4 · **Status:** specced · **Spec:** [11-polish-and-readme.md](specs/11-polish-and-readme.md)
+- **Goal:** v1.0: undo, search, shortcuts, robust errors, and a README you can follow with real screenshots.
+- **Scope:**
+  - In: undo for Apply and Delete, search, accelerators, remembered window state (GSettings schema), handling of missing or corrupt pairs, disk-full and permission messages, the final README and screenshots
+  - Out: new features, translations
+- **Depends on:** S10
+- **Brief refs:** §2 success criteria
+- **Deliverables:** UI changes, the app's GSettings schema, `README.md`, `docs/screenshots/*.png`
+- **Acceptance criteria:**
+  - [ ] Undo restores the exact previous wallpaper, including a stock one. Undo after Delete keeps the pair.
+  - [ ] A fresh Ubuntu 26.10 VM installs Duality using only the README
+- **Estimate:** M · 4–7 d
+
+## Estimate summary
+- **Total:** 33–59 person-days, of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
+- **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S08 → S09 → S10 → S11 = 30.5–53 d. As a solo project this is almost the whole plan. S06 and S13 fit beside S07–S09.
+
+## Not planned
+- Unsplash search and download: roadmap only (spec 90)
+- Importing macOS `.heic` light/dark wallpapers: decided against (spec 09)
+- Fit modes, lock screen and image editing: v1 non-goals
+- CI: none for now (project decision). Checks run locally in every step's acceptance criteria.
+- Translations: out of scope in S11
+- Flatpak, Snap and PPA distribution (D4)
+
+## Changelog
+- 2026-12-03: created from the brief dated 2026-12-03. Stages 00–11 mapped to S00–S11; spike S12 recorded as done; spike S13 added.
+- 2026-12-03: became the source of truth for status; `docs/spec.md` removed (D2).

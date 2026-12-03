@@ -2,7 +2,7 @@
 
 Pick images from disk and use them as a light/dark wallpaper that follows the GNOME system style.
 
-> **Work in progress.** Duality is being built stage by stage. See [`docs/spec.md`](docs/spec.md) for the plan, decisions and progress, and [`docs/screenshots/`](docs/screenshots/) for mockups.
+> **Work in progress.** Duality is being built step by step. See [`docs/project-plan.md`](docs/project-plan.md) for the plan, decisions and progress, [`docs/project-brief.md`](docs/project-brief.md) for the background, and [`docs/screenshots/`](docs/screenshots/) for mockups.
 
 ## Requirements
 
