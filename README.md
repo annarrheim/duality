@@ -26,7 +26,7 @@ Pick two images from disk, save them as a pair, and apply it. GNOME Shell then s
 |---|---|
 | Ctrl+N | New Pair |
 | Ctrl+F | Search |
-| Enter | Apply the selected pair |
+| Enter (or double-click) | Apply the selected pair |
 | Delete | Delete the selected pair |
 | Ctrl+W | Close window |
 | Ctrl+Q | Quit |
@@ -135,7 +135,7 @@ cargo run
 ## Usage
 
 1. **Create a pair.** Click the **+** button (New Pair) or press Ctrl+N. Enter a name, then choose a light and a dark image with **Choose…** or drag them from Files onto the slots. Click **Add to Library**.
-2. **Apply it.** Select the pair and press Enter or click **Apply**. The pair is now the wallpaper, and GNOME picks the light or dark image with the system style. A toast offers **Undo**.
+2. **Apply it.** Double-click its card, or select it and press Enter or click **Apply**. The pair is now the wallpaper, and GNOME picks the light or dark image with the system style. A toast offers **Undo**.
 3. **Manage it.** The details pane lets you rename a pair, change whether it shows in GNOME Settings, replace either image, or delete it. Delete also shows an **Undo** toast for a few seconds before the files are removed.
 4. **Find it.** Press Ctrl+F and type part of the name.
 5. **Open from Files.** Right-click one or two images, choose **Open With Duality**, and the New Pair dialog opens with them filled in.
