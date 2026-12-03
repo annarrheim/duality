@@ -159,7 +159,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** M · 5–8 d
 
 ### S06 — Drag and drop
-- **Kind:** feature · **Milestone:** M2 · **Status:** in-progress · **Spec:** [06-drag-and-drop.md](specs/06-drag-and-drop.md)
+- **Kind:** feature · **Milestone:** M2 · **Status:** done · **Spec:** [06-drag-and-drop.md](specs/06-drag-and-drop.md)
 - **Goal:** Images dragged from Files can be dropped onto the New Pair dialog's Light and Dark slots.
 - **Scope:**
   - In: one drop target per New Pair slot (one image each), hover styling, and `core::images` as the single intake point using S13's rules
@@ -168,9 +168,9 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Brief refs:** §2 feature 1; risk "Image formats…"
 - **Deliverables:** `src/core/images.rs` with tests, `ui::dnd`, and drop targets on both slots
 - **Acceptance criteria:**
-  - [ ] Dropping one image on a slot fills it, with the hover highlight, as **Choose…** would
-  - [ ] A `.txt` file, two files or a non-local file is rejected with a toast
-  - [ ] Formats outside S13's list are rejected with a clear message
+  - [x] Dropping one image on a slot fills it, with the hover highlight, as **Choose…** would
+  - [x] A `.txt` file, two files or a non-local file is rejected with a toast
+  - [x] Formats outside S13's list are rejected with a clear message
 - **Estimate:** S · 1–2 d
 
 ### S07 — GNOME Settings integration
@@ -267,3 +267,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 
 - 2026-12-03: S06 narrowed to drag and drop onto the New Pair slots only (user decision). Estimate lowered from 2–4 to 1–2 days.
 - 2026-12-04: S13 done. Shell draws every tested format except AVIF. Limits: 16384 px per side and 200 MB per file. Recorded in the spec 06 Decisions and in the brief.
+- 2026-12-04: S06 done. Drops onto the New Pair slots were checked by hand from Files, including the rejections. Review fixes are recorded in spec 06: sniffing by content, and the dialog's own toasts.

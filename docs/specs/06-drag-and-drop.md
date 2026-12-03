@@ -97,10 +97,10 @@ pub fn attach(widget: &impl IsA<gtk::Widget>, on_drop: impl Fn(Result<PathBuf, D
    - build, fmt, clippy and test pass.
 
 ## Acceptance criteria
-- Dragging one image from Files onto the Dark slot fills it, with the highlight showing while hovering
-- Dropping an image onto the empty Light slot pre-fills the name, as **Choose…** does
-- Dropping a `.txt` file or two images onto a slot shows a rejection toast and changes nothing
-- Formats outside S13's list are rejected with a clear message
+- [x] Dragging one image from Files onto the Dark slot fills it, with the highlight showing while hovering
+- [x] Dropping an image onto the empty Light slot pre-fills the name, as **Choose…** does
+- [x] Dropping a `.txt` file or two images onto a slot shows a rejection toast and changes nothing
+- [x] Formats outside S13's list are rejected with a clear message
 
 ## Open questions
 None.
