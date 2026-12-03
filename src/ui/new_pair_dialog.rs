@@ -58,6 +58,7 @@ mod imp {
         pub apply_row: TemplateChild<adw::SwitchRow>,
         pub name_edited: Cell<bool>,
         pub prefilling: Cell<bool>,
+        pub adding: Cell<bool>,
         pub light_path: RefCell<Option<PathBuf>>,
         pub dark_path: RefCell<Option<PathBuf>>,
         pub light_pending: RefCell<Option<PathBuf>>,
@@ -294,6 +295,7 @@ impl NewPairDialog {
         }
         let show = imp.show_row.is_active();
         let apply = imp.apply_row.is_active();
+        imp.adding.set(true);
         imp.add_button.set_sensitive(false);
         let this = self.clone();
         glib::spawn_future_local(async move {
@@ -314,11 +316,13 @@ impl NewPairDialog {
                 Ok(Ok(id)) => id,
                 Ok(Err(err)) => {
                     this.toast_parent(&err.to_string());
+                    this.imp().adding.set(false);
                     this.update_add_sensitivity();
                     return;
                 }
                 Err(_) => {
                     this.toast_parent("Adding the pair failed unexpectedly");
+                    this.imp().adding.set(false);
                     this.update_add_sensitivity();
                     return;
                 }
@@ -344,7 +348,8 @@ impl NewPairDialog {
     fn update_add_sensitivity(&self) {
         let imp = self.imp();
         imp.add_button.set_sensitive(
-            imp.light_path.borrow().is_some()
+            !imp.adding.get()
+                && imp.light_path.borrow().is_some()
                 && imp.dark_path.borrow().is_some()
                 && !imp.name_row.text().trim().is_empty(),
         );

@@ -132,3 +132,12 @@ On an error, clean up anything already written for the new file as best effort. 
 ## Decisions
 - **Apply after adding** stays in the dialog, on by default.
 - **Show in GNOME Settings** is on by default for new pairs.
+
+## Changelog
+- 2026-12-03: pre-fill follows the spec: only the first committed image fills an empty, untouched name. The first implementation refilled the name on every image.
+- 2026-12-03: review fixes:
+  - resizing across the breakpoint no longer changes the selection, because collapse-driven show-sidebar changes are ignored;
+  - `replace_image` removes a partial `.tmp-*` when the copy fails;
+  - Add to Library stays insensitive while an add runs;
+  - texture loads apply only if the pair's image files are unchanged, which avoids stale thumbnails after a replace;
+  - a pending rename is committed to the pair being edited before the pane switches pairs.

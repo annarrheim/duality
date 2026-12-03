@@ -26,6 +26,7 @@ mod imp {
         #[template_child]
         pub name_label: TemplateChild<gtk::Label>,
         pub current_id: RefCell<Option<String>>,
+        pub current_object: RefCell<Option<super::PairObject>>,
         pub binding: RefCell<Option<glib::Binding>>,
         pub name_binding: RefCell<Option<glib::Binding>>,
     }
@@ -77,6 +78,7 @@ impl PairCard {
         imp.name_binding.replace(Some(name_binding));
         let id = obj.id();
         imp.current_id.replace(Some(id.clone()));
+        imp.current_object.replace(Some(obj.clone()));
 
         if let Some((light, dark)) = cache.get(&id) {
             imp.thumbnail.set_textures(Some(&light), Some(&dark));
@@ -85,11 +87,17 @@ impl PairCard {
         let card = self.clone();
         let cache = cache.clone();
         let pair = obj.pair();
+        let bound = obj.clone();
         glib::spawn_future_local(async move {
             // On error the thumbnail stays empty.
             if let Ok((light, dark)) = cache.load(&pair).await {
                 let imp = card.imp();
-                if imp.current_id.borrow().as_deref() == Some(pair.id()) {
+                let same = imp.current_object.borrow().as_ref() == Some(&bound) && {
+                    let now = bound.pair();
+                    now.manifest.light.file == pair.manifest.light.file
+                        && now.manifest.dark.file == pair.manifest.dark.file
+                };
+                if same {
                     imp.thumbnail.set_textures(Some(&light), Some(&dark));
                 }
             }
@@ -105,6 +113,7 @@ impl PairCard {
             binding.unbind();
         }
         imp.current_id.replace(None);
+        imp.current_object.replace(None);
         imp.thumbnail.set_textures(None, None);
     }
 }

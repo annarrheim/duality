@@ -426,7 +426,10 @@ impl Library {
         };
         let tmp = pair.dir.join(format!(".tmp-{new_file}"));
         let dest = pair.dir.join(&new_file);
-        fs::copy(src, &tmp).map_err(io_err(&tmp))?;
+        if let Err(e) = fs::copy(src, &tmp) {
+            let _ = fs::remove_file(&tmp);
+            return Err(io_err(&tmp)(e));
+        }
         if let Err(e) = fs::rename(&tmp, &dest) {
             let _ = fs::remove_file(&tmp);
             return Err(io_err(&dest)(e));

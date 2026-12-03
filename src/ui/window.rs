@@ -71,6 +71,8 @@ mod imp {
         pub apply_handler: RefCell<Option<(PairObject, glib::SignalHandlerId)>>,
         /// True while `update_pane` sets widget values, so handlers ignore them.
         pub updating_pane: Cell<bool>,
+        pub collapsing: Cell<bool>,
+        pub editing_object: RefCell<Option<PairObject>>,
         /// Ids of pairs with a replace running.
         pub replacing: RefCell<HashSet<String>>,
     }
@@ -100,6 +102,8 @@ mod imp {
                 background: RefCell::new(None),
                 apply_handler: RefCell::new(None),
                 updating_pane: Cell::new(false),
+                collapsing: Cell::new(false),
+                editing_object: RefCell::new(None),
                 replacing: RefCell::new(HashSet::new()),
             }
         }
@@ -201,7 +205,15 @@ mod imp {
                 #[weak(rename_to = window)]
                 obj,
                 move |label| {
-                    if !label.is_editing() {
+                    if label.is_editing() {
+                        let shown = window
+                            .imp()
+                            .apply_handler
+                            .borrow()
+                            .as_ref()
+                            .map(|(o, _)| o.clone());
+                        window.imp().editing_object.replace(shown);
+                    } else {
                         window.commit_rename();
                     }
                 }
@@ -228,12 +240,24 @@ mod imp {
                 #[weak(rename_to = window)]
                 obj,
                 move |split_view| {
-                    if !split_view.shows_sidebar()
+                    if !window.imp().collapsing.get()
+                        && !split_view.shows_sidebar()
                         && split_view.is_collapsed()
                         && let Some(selection) = window.imp().selection.get()
                     {
                         selection.set_selected(gtk::INVALID_LIST_POSITION);
                     }
+                }
+            ));
+            // Collapsing or expanding toggles the sidebar by itself: keep the selection.
+            self.split_view.connect_collapsed_notify(glib::clone!(
+                #[weak(rename_to = window)]
+                obj,
+                move |split_view| {
+                    let imp = window.imp();
+                    imp.collapsing.set(true);
+                    split_view.set_show_sidebar(window.selected_pair().is_some());
+                    imp.collapsing.set(false);
                 }
             ));
             self.grid_view.set_factory(Some(&factory));
@@ -374,6 +398,14 @@ impl DualityWindow {
     fn fill_pane(&self) {
         let imp = self.imp();
         let selected = self.selected_pair();
+        if imp.name_label.is_editing() {
+            // Apply the typed name to the pair it was typed for, never to the new one.
+            imp.updating_pane.set(false);
+            self.commit_rename();
+            imp.updating_pane.set(true);
+            imp.editing_object.replace(None);
+            imp.name_label.stop_editing(false);
+        }
         imp.split_view.set_show_sidebar(selected.is_some());
         if let Some((object, handler)) = imp.apply_handler.take() {
             object.disconnect(handler);
@@ -421,7 +453,8 @@ impl DualityWindow {
         if imp.updating_pane.get() {
             return;
         }
-        let (Some(object), Some(library)) = (self.selected_pair(), imp.library.get()) else {
+        let target = imp.editing_object.take();
+        let (Some(object), Some(library)) = (target, imp.library.get()) else {
             return;
         };
         let text = imp.name_label.text();
@@ -566,6 +599,9 @@ impl DualityWindow {
     /// Shows the pair's previews, loading them first when they are not cached.
     fn show_textures(&self, pair: &Pair) {
         let imp = self.imp();
+        let Some(object) = self.selected_pair() else {
+            return;
+        };
         if let Some((light, dark)) = imp.cache.get(pair.id()) {
             imp.light_preview.set_texture(Some(&light));
             imp.dark_preview.set_texture(Some(&dark));
@@ -575,9 +611,11 @@ impl DualityWindow {
         let pair = pair.clone();
         glib::spawn_future_local(async move {
             let result = window.imp().cache.load(&pair).await;
-            let still_selected = window
-                .selected_pair()
-                .is_some_and(|selected| selected.id() == pair.id());
+            let still_selected = window.selected_pair().as_ref() == Some(&object) && {
+                let now = object.pair();
+                now.manifest.light.file == pair.manifest.light.file
+                    && now.manifest.dark.file == pair.manifest.dark.file
+            };
             if let (true, Ok((light, dark))) = (still_selected, result) {
                 window.imp().light_preview.set_texture(Some(&light));
                 window.imp().dark_preview.set_texture(Some(&dark));
