@@ -74,7 +74,7 @@ How `sync_gnome_properties` works:
   - after a successful rename, show-in-Settings toggle, replace or delete.
 
 ## Tasks
-1. [ ] **XML renderer and sync**: tier: sonnet. Files: `src/core/gnome_props.rs` (new), `src/core/mod.rs`, `src/core/library.rs`. Uses: Scope (XML), Interfaces (`core::gnome_props`, `Library`). Done when these tests pass (in TempDirs):
+1. [x] **XML renderer and sync**: tier: sonnet. Files: `src/core/gnome_props.rs` (new), `src/core/mod.rs`, `src/core/library.rs`. Uses: Scope (XML), Interfaces (`core::gnome_props`, `Library`). Done when these tests pass (in TempDirs):
    - a snapshot of `render` for "Alpine";
    - escaping of `Rock & Roll <3` and a quote;
    - sync writes files only for pairs with show-in-Settings on;

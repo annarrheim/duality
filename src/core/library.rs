@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use gio::glib;
 use serde::{Deserialize, Serialize};
 
+use crate::core::gnome_props;
 use crate::core::wallpaper::{WallpaperBackend, WallpaperError};
 
 /// The only manifest version this build reads and writes.
@@ -180,6 +181,14 @@ pub fn slugify(name: &str) -> String {
 #[derive(Debug)]
 pub struct Library {
     root: PathBuf,
+    gnome_props: Option<PathBuf>,
+}
+
+/// What [`Library::sync_gnome_properties`] did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct SyncReport {
+    pub written: usize,
+    pub removed: usize,
 }
 
 fn io_err(path: &Path) -> impl FnOnce(std::io::Error) -> LibraryError + '_ {
@@ -207,7 +216,10 @@ impl Library {
     /// # Errors
     /// `Io` if the folders cannot be created or read.
     pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
-        let library = Self { root: root.into() };
+        let library = Self {
+            root: root.into(),
+            gnome_props: None,
+        };
         let pairs = library.pairs_dir();
         fs::create_dir_all(&pairs).map_err(io_err(&pairs))?;
         for entry in fs::read_dir(&pairs).map_err(io_err(&pairs))? {
@@ -218,6 +230,14 @@ impl Library {
             }
         }
         Ok(library)
+    }
+
+    /// Sets the GNOME background-properties folder that
+    /// [`sync_gnome_properties`](Self::sync_gnome_properties) maintains.
+    #[must_use]
+    pub fn with_gnome_properties(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.gnome_props = Some(dir.into());
+        self
     }
 
     #[must_use]
@@ -460,6 +480,55 @@ impl Library {
         }
         fs::rename(&pair.dir, &trash).map_err(io_err(&trash))?;
         fs::remove_dir_all(&trash).map_err(io_err(&trash))
+    }
+
+    /// Makes the `duality-*.xml` files in the GNOME properties folder match the pairs that
+    /// show in Settings. Does nothing if no folder is configured. Files without the
+    /// `duality-` prefix are never touched.
+    ///
+    /// # Errors
+    /// `Io` (with the path) on any file-system failure, `Io` if the pairs cannot be listed.
+    #[allow(clippy::case_sensitive_file_extension_comparisons)] // exact suffixes are intended
+    pub fn sync_gnome_properties(&self) -> Result<SyncReport> {
+        let Some(dir) = &self.gnome_props else {
+            return Ok(SyncReport::default());
+        };
+        fs::create_dir_all(dir).map_err(io_err(dir))?;
+        let mut report = SyncReport::default();
+        let mut desired = std::collections::HashSet::new();
+        for pair in self.list()? {
+            if !pair.manifest.show_in_settings {
+                continue;
+            }
+            let name = gnome_props::file_name(pair.id());
+            let content = gnome_props::render(pair.name(), &pair.light_path(), &pair.dark_path());
+            let target = dir.join(&name);
+            if fs::read_to_string(&target).ok().as_deref() != Some(content.as_str()) {
+                let tmp = dir.join(format!("{name}.tmp"));
+                let result = fs::write(&tmp, &content)
+                    .map_err(io_err(&tmp))
+                    .and_then(|()| fs::rename(&tmp, &target).map_err(io_err(&target)));
+                if let Err(e) = result {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(e);
+                }
+                report.written += 1;
+            }
+            desired.insert(name);
+        }
+        for entry in fs::read_dir(dir).map_err(io_err(dir))? {
+            let entry = entry.map_err(io_err(dir))?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with(gnome_props::PREFIX)
+                && (name.ends_with(".xml") || name.ends_with(".xml.tmp"))
+                && !desired.contains(&name)
+            {
+                let path = entry.path();
+                fs::remove_file(&path).map_err(io_err(&path))?;
+                report.removed += 1;
+            }
+        }
+        Ok(report)
     }
 
     /// Sets a pair as the current wallpaper (light and dark).
@@ -864,5 +933,135 @@ mod tests {
         let (td, lib) = open_tmp();
         let pair = pair_in(&td, &lib);
         assert!(pair.disk_size().unwrap() > 0);
+    }
+
+    fn synced() -> (tempfile::TempDir, Library, PathBuf) {
+        let td = tempfile::tempdir().unwrap();
+        let props = td.path().join("props");
+        let lib = Library::open(td.path().join("lib"))
+            .unwrap()
+            .with_gnome_properties(&props);
+        (td, lib, props)
+    }
+
+    fn xml_files(dir: &Path) -> Vec<String> {
+        let mut v: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn sync_without_folder_is_noop() {
+        let (td, lib) = open_tmp();
+        pair_in(&td, &lib);
+        assert_eq!(lib.sync_gnome_properties().unwrap(), SyncReport::default());
+    }
+
+    #[test]
+    fn sync_writes_only_shown_pairs_and_is_idempotent() {
+        let (td, lib, props) = synced();
+        let a = pair_in(&td, &lib);
+        let b = pair_in(&td, &lib);
+        lib.set_show_in_settings(b.id(), false).unwrap();
+        let report = lib.sync_gnome_properties().unwrap();
+        assert_eq!(
+            report,
+            SyncReport {
+                written: 1,
+                removed: 0
+            }
+        );
+        assert_eq!(xml_files(&props), [gnome_props::file_name(a.id())]);
+        let content = fs::read_to_string(props.join(gnome_props::file_name(a.id()))).unwrap();
+        assert_eq!(
+            content,
+            gnome_props::render("x", &a.light_path(), &a.dark_path())
+        );
+        assert_eq!(lib.sync_gnome_properties().unwrap(), SyncReport::default());
+    }
+
+    #[test]
+    fn sync_rewrites_on_rename_and_replace() {
+        let (td, lib, props) = synced();
+        let a = pair_in(&td, &lib);
+        lib.sync_gnome_properties().unwrap();
+        lib.rename(a.id(), "Renamed & co").unwrap();
+        assert_eq!(
+            lib.sync_gnome_properties().unwrap(),
+            SyncReport {
+                written: 1,
+                removed: 0
+            }
+        );
+        let file = props.join(gnome_props::file_name(a.id()));
+        assert!(
+            fs::read_to_string(&file)
+                .unwrap()
+                .contains("Renamed &amp; co")
+        );
+        let new = src(td.path(), "new.png");
+        let p = lib.replace_image(a.id(), Variant::Light, &new).unwrap();
+        assert_eq!(lib.sync_gnome_properties().unwrap().written, 1);
+        assert!(fs::read_to_string(&file).unwrap().contains("light-1.png"));
+        assert!(p.light_path().is_file());
+    }
+
+    #[test]
+    fn sync_removes_file_on_toggle_off_and_remove() {
+        let (td, lib, props) = synced();
+        let a = pair_in(&td, &lib);
+        let b = pair_in(&td, &lib);
+        lib.sync_gnome_properties().unwrap();
+        assert_eq!(xml_files(&props).len(), 2);
+        lib.set_show_in_settings(a.id(), false).unwrap();
+        assert_eq!(
+            lib.sync_gnome_properties().unwrap(),
+            SyncReport {
+                written: 0,
+                removed: 1
+            }
+        );
+        assert_eq!(xml_files(&props), [gnome_props::file_name(b.id())]);
+        lib.remove(b.id()).unwrap();
+        assert_eq!(
+            lib.sync_gnome_properties().unwrap(),
+            SyncReport {
+                written: 0,
+                removed: 1
+            }
+        );
+        assert_eq!(xml_files(&props).len(), 0);
+    }
+
+    #[test]
+    fn sync_cleans_orphans_and_spares_foreign_files() {
+        let (td, lib, props) = synced();
+        pair_in(&td, &lib);
+        fs::create_dir_all(&props).unwrap();
+        fs::write(props.join("duality-x.xml"), "old").unwrap();
+        fs::write(props.join("duality-y.xml.tmp"), "old").unwrap();
+        fs::write(props.join("other.xml"), "keep1").unwrap();
+        fs::write(props.join("duality-notes.txt"), "keep2").unwrap();
+        let report = lib.sync_gnome_properties().unwrap();
+        assert_eq!(
+            report,
+            SyncReport {
+                written: 1,
+                removed: 2
+            }
+        );
+        assert!(!props.join("duality-x.xml").exists());
+        assert!(!props.join("duality-y.xml.tmp").exists());
+        assert_eq!(
+            fs::read_to_string(props.join("other.xml")).unwrap(),
+            "keep1"
+        );
+        assert_eq!(
+            fs::read_to_string(props.join("duality-notes.txt")).unwrap(),
+            "keep2"
+        );
     }
 }
