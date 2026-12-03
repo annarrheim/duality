@@ -159,7 +159,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** M · 5–8 d
 
 ### S06 — Drag and drop
-- **Kind:** feature · **Milestone:** M2 · **Status:** specced · **Spec:** [06-drag-and-drop.md](specs/06-drag-and-drop.md)
+- **Kind:** feature · **Milestone:** M2 · **Status:** in-progress · **Spec:** [06-drag-and-drop.md](specs/06-drag-and-drop.md)
 - **Goal:** Images dragged from Files can be dropped onto the New Pair dialog's Light and Dark slots.
 - **Scope:**
   - In: one drop target per New Pair slot (one image each), hover styling, and `core::images` as the single intake point using S13's rules
