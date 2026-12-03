@@ -115,3 +115,6 @@ impl PairObject {
   - `ThumbnailCache::remove` stops an in-flight load from re-caching a deleted pair;
   - light and dark decode in parallel, because `spawn_blocking` is started eagerly;
   - the window reads both background keys once so GSettings emits `changed`.
+- 2026-12-03: found by hand:
+  - the pane's Apply button is insensitive while the selected pair is the applied one, through an inverted `applied` → `sensitive` binding;
+  - the pane uses the window background color (`data/resources/style.css`, the `.duality-pane` class).

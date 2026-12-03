@@ -39,12 +39,16 @@ mod imp {
         pub split_view: TemplateChild<adw::OverlaySplitView>,
         #[template_child]
         pub name_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub apply_button: TemplateChild<gtk::Button>,
         pub selection: OnceCell<gtk::SingleSelection>,
         pub cache: ThumbnailCache,
         pub library: OnceCell<Library>,
         pub store: gio::ListStore,
         /// Kept alive so the `changed` signal keeps firing.
         pub background: RefCell<Option<gio::Settings>>,
+        /// Keeps the Apply button's sensitivity in sync with the selected pair.
+        pub apply_binding: RefCell<Option<glib::Binding>>,
     }
 
     impl Default for DualityWindow {
@@ -55,11 +59,13 @@ mod imp {
                 grid_view: TemplateChild::default(),
                 split_view: TemplateChild::default(),
                 name_label: TemplateChild::default(),
+                apply_button: TemplateChild::default(),
                 selection: OnceCell::new(),
                 cache: ThumbnailCache::new(),
                 library: OnceCell::new(),
                 store: gio::ListStore::new::<super::PairObject>(),
                 background: RefCell::new(None),
+                apply_binding: RefCell::new(None),
             }
         }
     }
@@ -268,6 +274,18 @@ impl DualityWindow {
         imp.name_label
             .set_label(&selected.as_ref().map_or_default(PairObject::name));
         imp.split_view.set_show_sidebar(selected.is_some());
+        if let Some(binding) = imp.apply_binding.take() {
+            binding.unbind();
+        }
+        if let Some(pair) = &selected {
+            // The selected pair is already the wallpaper, so there is nothing to apply.
+            let binding = pair
+                .bind_property("applied", &*imp.apply_button, "sensitive")
+                .invert_boolean()
+                .sync_create()
+                .build();
+            imp.apply_binding.replace(Some(binding));
+        }
     }
 
     fn select_id(&self, id: &str) {

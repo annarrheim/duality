@@ -4,5 +4,6 @@
     <file compressed="true" preprocess="xml-stripblanks">ui/window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/new-pair-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/pair-card.ui</file>
+    <file>style.css</file>
   </gresource>
 </gresources>
