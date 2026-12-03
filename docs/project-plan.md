@@ -86,7 +86,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** XS · 0.2–0.5 d
 
 ### S02 — Wallpaper setter
-- **Kind:** feature · **Milestone:** MVP · **Status:** in-progress · **Spec:** [02-wallpaper-setter.md](specs/02-wallpaper-setter.md)
+- **Kind:** feature · **Milestone:** MVP · **Status:** done · **Spec:** [02-wallpaper-setter.md](specs/02-wallpaper-setter.md)
 - **Goal:** Pick a light and a dark image, click Apply, and the wallpaper follows the system style.
 - **Scope:**
   - In: `WallpaperBackend` trait, `GSettingsBackend` and `MemoryBackend`, two slots with file dialogs, Apply, toasts
@@ -95,9 +95,9 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Brief refs:** §2 feature 2; §6 "Settings store access"
 - **Deliverables:** `src/core/wallpaper.rs` with unit tests, slot UI in the window
 - **Acceptance criteria:**
-  - [ ] Apply changes the wallpaper, and `picture-uri-dark` holds the dark URI
-  - [ ] Toggling the style swaps the image. Paths with spaces or accents work.
-  - [ ] `cargo test` touches no real GSettings
+  - [x] Apply changes the wallpaper, and `picture-uri-dark` holds the dark URI
+  - [x] Toggling the style swaps the image. Paths with spaces or accents work.
+  - [x] `cargo test` touches no real GSettings
 - **Estimate:** S · 2–4 d
 
 ### S03 — Pair storage
@@ -260,3 +260,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-03: created from the brief dated 2026-12-03. Stages 00–11 mapped to S00–S11; spike S12 recorded as done; spike S13 added.
 - 2026-12-03: became the source of truth for status; `docs/spec.md` removed (D2).
 - 2026-12-03: S01 done (window checks passed by hand).
+- 2026-12-03: S02 done. Apply, `picture-uri-dark`, style switching and accented paths were checked by hand. Review fixes and a fix for the slot sizes found by hand are recorded in spec 02.

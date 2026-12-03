@@ -121,11 +121,11 @@ impl MemoryBackend {
    - build, clippy and tests pass, and the app runs with no GTK warnings.
 
 ## Acceptance criteria
-- Choose two images, click Apply, and the wallpaper changes
-- `gsettings get org.gnome.desktop.background picture-uri-dark` prints the dark image's URI
-- Toggling Settings › Appearance › Style between Light and Dark swaps the wallpaper
-- A path containing spaces or accents works
-- `cargo test` passes and touches no real GSettings
+- [x] Choose two images, click Apply, and the wallpaper changes
+- [x] `gsettings get org.gnome.desktop.background picture-uri-dark` prints the dark image's URI
+- [x] Toggling Settings › Appearance › Style between Light and Dark swaps the wallpaper
+- [x] A path containing spaces or accents works
+- [x] `cargo test` passes and touches no real GSettings
 
 ## Open questions
 None.
