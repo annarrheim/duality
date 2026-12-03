@@ -118,3 +118,8 @@ impl PairObject {
 - 2026-12-03: found by hand:
   - the pane's Apply button is insensitive while the selected pair is the applied one, through an inverted `applied` → `sensitive` binding;
   - the pane uses the window background color (`data/resources/style.css`, the `.duality-pane` class).
+- 2026-12-03: found by hand, visual polish:
+  - the side pane and its split-view node use the window background, with no separator;
+  - the gallery has 12 px margins, 12 px rounded corners and inner padding.
+
+  Naming on add and renaming were requested and stay in S05, as planned.

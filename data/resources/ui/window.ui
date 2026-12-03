@@ -103,14 +103,21 @@
                         <property name="child">
                           <object class="GtkScrolledWindow">
                             <property name="hscrollbar-policy">never</property>
+                            <property name="margin-top">12</property>
+                            <property name="margin-bottom">12</property>
+                            <property name="margin-start">12</property>
+                            <property name="margin-end">12</property>
+                            <property name="overflow">hidden</property>
+                            <style>
+                              <class name="duality-gallery"/>
+                            </style>
                             <property name="child">
                               <object class="GtkGridView" id="grid_view">
                                 <property name="min-columns">1</property>
                                 <property name="max-columns">6</property>
-                                <property name="margin-top">12</property>
-                                <property name="margin-bottom">12</property>
-                                <property name="margin-start">12</property>
-                                <property name="margin-end">12</property>
+                                <style>
+                                  <class name="duality-grid"/>
+                                </style>
                               </object>
                             </property>
                           </object>

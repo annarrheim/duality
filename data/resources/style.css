@@ -10,3 +10,16 @@
   box-shadow: none;
   border: none;
 }
+
+/* Gallery: rounded container, inner padding so cards don't touch its edges. */
+.duality-gallery {
+  border-radius: 12px;
+}
+
+gridview.duality-grid {
+  padding: 12px;
+}
+
+gridview.duality-grid > child {
+  padding: 6px;
+}
