@@ -238,50 +238,60 @@ impl NewPairDialog {
 
     /// Loads the first path into the Light slot and the second into the Dark slot.
     pub fn prefill(&self, paths: Vec<PathBuf>) {
-        for (slot, path) in [Slot::Light, Slot::Dark].into_iter().zip(paths) {
-            self.load_preview(slot, path);
-        }
+        let mut paths = paths.into_iter();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            // Load Light first so the name pre-fill always comes from the Light image.
+            if let Some(path) = paths.next() {
+                this.clone().load_preview_async(Slot::Light, path).await;
+            }
+            if let Some(path) = paths.next() {
+                this.clone().load_preview_async(Slot::Dark, path).await;
+            }
+        });
     }
 
     /// Decodes the image off the main thread, then updates the slot.
     fn load_preview(&self, slot: Slot, path: PathBuf) {
+        glib::spawn_future_local(self.clone().load_preview_async(slot, path));
+    }
+
+    async fn load_preview_async(self, slot: Slot, path: PathBuf) {
         let this = self.clone();
         match slot {
             Slot::Light => *self.imp().light_pending.borrow_mut() = Some(path.clone()),
             Slot::Dark => *self.imp().dark_pending.borrow_mut() = Some(path.clone()),
         }
-        glib::spawn_future_local(async move {
-            let decode_path = path.clone();
-            let decoded = gio::spawn_blocking(move || {
-                images::check(&decode_path).map_err(|err| Some(err.to_string()))?;
-                let texture = gdk::Texture::from_file(&gio::File::for_path(&decode_path))
-                    .map_err(|_| None)?;
-                let size = gdk_pixbuf::Pixbuf::file_info(&decode_path)
-                    .map_or((texture.width(), texture.height()), |(_, w, h)| (w, h));
-                Ok::<_, Option<String>>((texture, size))
-            })
-            .await;
-            // Drop stale results: the slot's pending path must still be the one we decoded.
-            let imp = this.imp();
-            let pending = match slot {
-                Slot::Light => &imp.light_pending,
-                Slot::Dark => &imp.dark_pending,
-            };
-            if pending.borrow().as_ref() != Some(&path) {
-                return;
-            }
-            pending.take();
-            if let Ok(Ok((texture, size))) = decoded {
-                this.set_slot(slot, path, &texture, size);
-            } else if let Ok(Err(Some(message))) = decoded {
-                this.toast(&message);
-            } else {
-                let name = path
-                    .file_name()
-                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                this.toast(&format!("Couldn't open {name}"));
-            }
-        });
+        let decode_path = path.clone();
+        let decoded = gio::spawn_blocking(move || {
+            images::check(&decode_path).map_err(|err| Some(err.to_string()))?;
+            let texture =
+                gdk::Texture::from_file(&gio::File::for_path(&decode_path)).map_err(|_| None)?;
+            let size = gdk_pixbuf::Pixbuf::file_info(&decode_path)
+                .map_or((texture.width(), texture.height()), |(_, w, h)| (w, h));
+            Ok::<_, Option<String>>((texture, size))
+        })
+        .await;
+        // Drop stale results: the slot's pending path must still be the one we decoded.
+        let imp = this.imp();
+        let pending = match slot {
+            Slot::Light => &imp.light_pending,
+            Slot::Dark => &imp.dark_pending,
+        };
+        if pending.borrow().as_ref() != Some(&path) {
+            return;
+        }
+        pending.take();
+        if let Ok(Ok((texture, size))) = decoded {
+            this.set_slot(slot, path, &texture, size);
+        } else if let Ok(Err(Some(message))) = decoded {
+            this.toast(&message);
+        } else {
+            let name = path
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            this.toast(&format!("Couldn't open {name}"));
+        }
     }
 
     fn set_slot(&self, slot: Slot, path: PathBuf, texture: &gdk::Texture, size: (i32, i32)) {

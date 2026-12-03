@@ -27,7 +27,7 @@ mod imp {
     use duality::core::library::Library;
     use duality::core::wallpaper::BACKGROUND_SCHEMA;
 
-    use super::{MiniDesktop, PairCard, PairObject, ThumbnailCache, Variant};
+    use super::{MiniDesktop, NewPairDialog, PairCard, PairObject, ThumbnailCache, Variant};
 
     #[derive(gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/window.ui")]
@@ -77,6 +77,8 @@ mod imp {
         pub editing_object: RefCell<Option<PairObject>>,
         /// Ids of pairs with a replace running.
         pub replacing: RefCell<HashSet<String>>,
+        /// The New Pair dialog this window has open, if any.
+        pub new_pair_dialog: RefCell<glib::WeakRef<NewPairDialog>>,
     }
 
     impl Default for DualityWindow {
@@ -107,6 +109,7 @@ mod imp {
                 updating_pane: Cell::new(false),
                 editing_object: RefCell::new(None),
                 replacing: RefCell::new(HashSet::new()),
+                new_pair_dialog: RefCell::new(glib::WeakRef::new()),
             }
         }
     }
@@ -308,8 +311,12 @@ impl DualityWindow {
         glib::Object::builder().property("application", app).build()
     }
 
-    /// Creates and presents the New Pair dialog, as the + button does.
+    /// Creates and presents the New Pair dialog, as the + button does,
+    /// or returns the one that is already open.
     fn show_new_pair_dialog(&self) -> NewPairDialog {
+        if let Some(open) = self.imp().new_pair_dialog.borrow().upgrade() {
+            return open;
+        }
         let dialog = NewPairDialog::new(self);
         let target = self.clone();
         dialog.connect_pair_added(move |_, id| {
@@ -317,6 +324,13 @@ impl DualityWindow {
             target.select_id(id);
             target.sync_settings();
         });
+        let window = self.downgrade();
+        dialog.connect_closed(move |_| {
+            if let Some(window) = window.upgrade() {
+                window.imp().new_pair_dialog.borrow().set(None);
+            }
+        });
+        self.imp().new_pair_dialog.borrow().set(Some(&dialog));
         dialog.present(Some(self));
         dialog
     }

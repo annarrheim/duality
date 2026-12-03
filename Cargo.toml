@@ -2,7 +2,7 @@
 name = "duality"
 version = "0.1.0"
 edition = "2024"
-description = "Pick images from disk and use them as a light/dark wallpaper that follows the GNOME system style"
+description = "Light and dark wallpaper pairs that follow the GNOME style"
 license = "GPL-3.0-or-later"
 authors = ["Anler Hernández Peral <anler86+git@gmail.com>"]
 readme = "README.md"
@@ -38,7 +38,14 @@ glib-build-tools = "0.22"
 
 [package.metadata.deb]
 maintainer = "Anler Hernández Peral <anler86+git@gmail.com>"
-depends = "$auto, libgtk-4-1, libadwaita-1-0"
+revision = ""
+depends = "$auto"
+extended-description = """\
+Pick two images from disk and save them as a light and dark wallpaper pair. \
+GNOME switches between them by itself when the light or dark style changes. \
+Pairs can also appear in Settings > Appearance."""
+changelog = "debian/changelog"
+license-file = ["debian/copyright", "0"]
 section = "graphics"
 assets = [
   ["target/release/duality", "usr/bin/", "755"],
