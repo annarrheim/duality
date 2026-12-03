@@ -31,6 +31,11 @@ mod imp {
         pub stack: TemplateChild<gtk::Stack>,
         #[template_child]
         pub grid_view: TemplateChild<gtk::GridView>,
+        #[template_child]
+        pub split_view: TemplateChild<adw::OverlaySplitView>,
+        #[template_child]
+        pub name_label: TemplateChild<gtk::Label>,
+        pub selection: OnceCell<gtk::SingleSelection>,
         pub cache: ThumbnailCache,
         pub library: OnceCell<Library>,
         pub store: gio::ListStore,
@@ -42,6 +47,9 @@ mod imp {
                 toast_overlay: TemplateChild::default(),
                 stack: TemplateChild::default(),
                 grid_view: TemplateChild::default(),
+                split_view: TemplateChild::default(),
+                name_label: TemplateChild::default(),
+                selection: OnceCell::new(),
                 cache: ThumbnailCache::new(),
                 library: OnceCell::new(),
                 store: gio::ListStore::new::<super::PairObject>(),
@@ -56,8 +64,21 @@ mod imp {
             let window = self.obj();
             let dialog = super::NewPairDialog::new(&window);
             let target = window.clone();
-            dialog.connect_pair_added(move |_, _id| target.reload());
+            dialog.connect_pair_added(move |_, id| {
+                target.reload();
+                target.select_id(id);
+            });
             dialog.present(Some(&*window));
+        }
+
+        #[template_callback]
+        fn on_apply(&self) {
+            self.obj().apply_selected();
+        }
+
+        #[template_callback]
+        fn on_delete(&self) {
+            self.obj().confirm_delete_selected();
         }
     }
 
@@ -111,7 +132,14 @@ mod imp {
                     card.unbind();
                 }
             });
+            let window = obj.downgrade();
+            selection.connect_selected_item_notify(move |_| {
+                if let Some(window) = window.upgrade() {
+                    window.update_pane();
+                }
+            });
             self.grid_view.set_model(Some(&selection));
+            let _ = self.selection.set(selection);
             self.grid_view.set_factory(Some(&factory));
             let root = glib::user_data_dir().join("duality");
             match Library::open(root) {
@@ -167,12 +195,126 @@ impl DualityWindow {
                 && dark.as_deref() == Some(pair.dark_path().as_path());
             imp.store.append(&PairObject::new(pair, applied));
         }
+        self.update_page();
+    }
+
+    fn update_page(&self) {
+        let imp = self.imp();
         imp.stack
             .set_visible_child_name(if imp.store.n_items() > 0 {
                 "gallery"
             } else {
                 "empty"
             });
+    }
+
+    fn selected_pair(&self) -> Option<PairObject> {
+        self.imp()
+            .selection
+            .get()?
+            .selected_item()
+            .and_downcast::<PairObject>()
+    }
+
+    fn update_pane(&self) {
+        let imp = self.imp();
+        let selected = self.selected_pair();
+        imp.name_label
+            .set_label(&selected.as_ref().map_or_default(PairObject::name));
+        imp.split_view.set_show_sidebar(selected.is_some());
+    }
+
+    fn select_id(&self, id: &str) {
+        let imp = self.imp();
+        let Some(selection) = imp.selection.get() else {
+            return;
+        };
+        let position = (0..imp.store.n_items()).find(|&i| {
+            imp.store
+                .item(i)
+                .and_downcast::<PairObject>()
+                .is_some_and(|pair| pair.id() == id)
+        });
+        if let Some(position) = position {
+            selection.set_selected(position);
+        }
+    }
+
+    fn apply_selected(&self) {
+        let (Some(pair), Some(library)) = (self.selected_pair(), self.imp().library.get()) else {
+            return;
+        };
+        let result = GSettingsBackend::new()
+            .map_err(|err| err.to_string())
+            .and_then(|backend| {
+                library
+                    .apply(&pair.id(), &backend)
+                    .map_err(|err| err.to_string())
+            });
+        match result {
+            Ok(()) => {
+                let store = &self.imp().store;
+                for i in 0..store.n_items() {
+                    if let Some(other) = store.item(i).and_downcast::<PairObject>() {
+                        other.set_applied(other == pair);
+                    }
+                }
+                self.toast(&format!("Wallpaper set to \"{}\"", pair.name()));
+            }
+            Err(err) => self.toast(&err),
+        }
+    }
+
+    fn confirm_delete_selected(&self) {
+        let Some(pair) = self.selected_pair() else {
+            return;
+        };
+        let name = pair.name();
+        let (body, delete_label) = if pair.applied() {
+            (
+                "This pair is your current wallpaper. Deleting it will leave GNOME pointing at missing files.",
+                "Delete Anyway",
+            )
+        } else {
+            (
+                "Its images will be removed from Duality\u{2019}s library.",
+                "Delete",
+            )
+        };
+        let dialog = adw::AlertDialog::new(Some(&format!("Delete \"{name}\"?")), Some(body));
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("delete", delete_label);
+        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+        let window = self.clone();
+        dialog.connect_response(None, move |_, response| {
+            if response == "delete" {
+                window.delete_pair(&pair);
+            }
+        });
+        dialog.present(Some(self));
+    }
+
+    fn delete_pair(&self, pair: &PairObject) {
+        let imp = self.imp();
+        let Some(library) = imp.library.get() else {
+            return;
+        };
+        let id = pair.id();
+        if let Err(err) = library.remove(&id) {
+            self.toast(&err.to_string());
+            return;
+        }
+        if let Some(selection) = imp.selection.get() {
+            selection.set_selected(gtk::INVALID_LIST_POSITION);
+        }
+        if let Some(position) = imp.store.find(pair) {
+            imp.store.remove(position);
+        }
+        imp.cache.remove(&id);
+        self.update_page();
+        self.toast(&format!("\"{}\" deleted", pair.name()));
     }
 
     pub fn toast(&self, message: &str) {
