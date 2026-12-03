@@ -174,7 +174,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** S · 1–2 d
 
 ### S07 — GNOME Settings integration
-- **Kind:** feature · **Milestone:** M3 · **Status:** specced · **Spec:** [07-gnome-settings-integration.md](specs/07-gnome-settings-integration.md)
+- **Kind:** feature · **Milestone:** M3 · **Status:** in-progress · **Spec:** [07-gnome-settings-integration.md](specs/07-gnome-settings-integration.md)
 - **Goal:** Pairs with "Show in GNOME Settings" on appear in and work from Settings › Appearance.
 - **Scope:**
   - In: `gnome_props` XML renderer, `sync_gnome_properties()` run at startup and after every change, touching only `duality-*` files
