@@ -101,7 +101,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** S · 2–4 d
 
 ### S03 — Pair storage
-- **Kind:** feature · **Milestone:** MVP · **Status:** specced · **Spec:** [03-pair-storage.md](specs/03-pair-storage.md)
+- **Kind:** feature · **Milestone:** MVP · **Status:** in-progress · **Spec:** [03-pair-storage.md](specs/03-pair-storage.md)
 - **Goal:** An applied selection is saved as a pair of copied images, so deleting the originals doesn't break the wallpaper.
 - **Scope:**
   - In: `Pair`, versioned `Manifest`, `Library` (open, list, get, add, remove, apply, applied), atomic writes
