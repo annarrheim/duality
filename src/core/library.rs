@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use gio::glib;
 use serde::{Deserialize, Serialize};
 
-use crate::core::wallpaper::WallpaperError;
+use crate::core::wallpaper::{WallpaperBackend, WallpaperError};
 
 /// The only manifest version this build reads and writes.
 pub const MANIFEST_VERSION: u32 = 1;
@@ -320,11 +320,36 @@ impl Library {
         fs::rename(&pair.dir, &trash).map_err(io_err(&trash))?;
         fs::remove_dir_all(&trash).map_err(io_err(&trash))
     }
+
+    /// Sets a pair as the current wallpaper (light and dark).
+    ///
+    /// # Errors
+    /// `NotFound` for unknown ids, `Wallpaper` if the backend fails.
+    pub fn apply(&self, id: &str, backend: &dyn WallpaperBackend) -> Result<()> {
+        let pair = self.get(id)?;
+        backend.apply(&pair.light_path(), &pair.dark_path())?;
+        Ok(())
+    }
+
+    /// The id of the pair whose light AND dark paths equal `backend.current()`, if any.
+    ///
+    /// # Errors
+    /// `Wallpaper` if the backend cannot be read, `Io` if the pairs folder cannot be read.
+    pub fn applied(&self, backend: &dyn WallpaperBackend) -> Result<Option<String>> {
+        let (light, dark) = backend.current()?;
+        for pair in self.list()? {
+            if Some(pair.light_path()) == light && Some(pair.dark_path()) == dark {
+                return Ok(Some(pair.id().to_owned()));
+            }
+        }
+        Ok(None)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::wallpaper::MemoryBackend;
 
     const EXAMPLE: &str = r#"{
       "version": 1,
@@ -511,5 +536,45 @@ mod tests {
         let lib = Library::open(td.path()).unwrap();
         assert!(!pairs.join(".tmp-abc").exists());
         assert_eq!(lib.root(), td.path());
+    }
+
+    #[test]
+    fn apply_then_applied_returns_id() {
+        let (td, lib) = open_tmp();
+        let pair = lib
+            .add("x", &src(td.path(), "a.jpg"), &src(td.path(), "b.jpg"))
+            .unwrap();
+        let backend = MemoryBackend::new();
+        lib.apply(pair.id(), &backend).unwrap();
+        assert_eq!(lib.applied(&backend).unwrap().as_deref(), Some(pair.id()));
+    }
+
+    #[test]
+    fn applied_on_empty_backend_is_none() {
+        let (_td, lib) = open_tmp();
+        let backend = MemoryBackend::new();
+        assert_eq!(lib.applied(&backend).unwrap(), None);
+    }
+
+    #[test]
+    fn applied_is_none_after_remove() {
+        let (td, lib) = open_tmp();
+        let pair = lib
+            .add("x", &src(td.path(), "a.jpg"), &src(td.path(), "b.jpg"))
+            .unwrap();
+        let backend = MemoryBackend::new();
+        lib.apply(pair.id(), &backend).unwrap();
+        lib.remove(pair.id()).unwrap();
+        assert_eq!(lib.applied(&backend).unwrap(), None);
+    }
+
+    #[test]
+    fn apply_unknown_is_not_found() {
+        let (_td, lib) = open_tmp();
+        let backend = MemoryBackend::new();
+        assert!(matches!(
+            lib.apply("nope", &backend),
+            Err(LibraryError::NotFound(_))
+        ));
     }
 }

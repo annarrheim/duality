@@ -180,7 +180,7 @@ The folder disappears from `list()` atomically. Anything left after a crash is c
    - remove deletes the folder;
    - add with a missing source gives `ImageNotFound` and leaves no `.tmp-*` folder;
    - `open` removes a planted `.tmp-abc` folder.
-3. [ ] **Apply and applied** — tier: haiku — files: `src/core/library.rs` — uses: Interfaces — done when `apply` and `applied` are implemented and these tests pass with `MemoryBackend`:
+3. [x] **Apply and applied** — tier: haiku — files: `src/core/library.rs` — uses: Interfaces — done when `apply` and `applied` are implemented and these tests pass with `MemoryBackend`:
    - after `apply(id)`, `applied()` is `Some(id)`;
    - an empty backend gives `None`;
    - after the pair is removed, `applied()` is `None`;
