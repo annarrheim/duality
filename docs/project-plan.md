@@ -59,7 +59,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** XS · 0.5–1 d
 
 ### S01 — Hello GTK
-- **Kind:** foundation · **Milestone:** Foundation · **Status:** in-progress · **Spec:** [01-hello-gtk.md](specs/01-hello-gtk.md)
+- **Kind:** foundation · **Milestone:** Foundation · **Status:** done · **Spec:** [01-hello-gtk.md](specs/01-hello-gtk.md)
 - **Goal:** `cargo run` opens an empty libadwaita Duality window that follows the system style.
 - **Scope:**
   - In: `adw::Application`, `DualityWindow` template in a GResource, primary menu (About, Quit), Ctrl+Q and Ctrl+W, empty state
@@ -69,7 +69,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Deliverables:** `build.rs`, `data/resources/`, `src/ui/{mod,window}.rs`
 - **Acceptance criteria:**
   - [x] fmt, clippy and test pass
-  - [ ] Checked by hand: header bar, menu and empty state shown. Switches to dark and back live. About and Quit work.
+  - [x] Checked by hand: header bar, menu and empty state shown. Switches to dark and back live. About and Quit work.
 - **Estimate:** S · 1–2 d (code is committed; only the manual check is left)
 
 ### S12 — Spike: Ubuntu background handling
@@ -259,3 +259,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 ## Changelog
 - 2026-12-03: created from the brief dated 2026-12-03. Stages 00–11 mapped to S00–S11; spike S12 recorded as done; spike S13 added.
 - 2026-12-03: became the source of truth for status; `docs/spec.md` removed (D2).
+- 2026-12-03: S01 done (window checks passed by hand).
