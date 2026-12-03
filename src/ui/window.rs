@@ -153,6 +153,10 @@ mod imp {
     }
 
     impl ObjectImpl for DualityWindow {
+        #[allow(
+            clippy::too_many_lines,
+            reason = "signal wiring for the template widgets is intentionally in one place"
+        )]
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
@@ -219,6 +223,19 @@ mod imp {
             ));
             self.grid_view.set_model(Some(&selection));
             let _ = self.selection.set(selection);
+            // Hiding the sidebar while collapsed (click outside or Escape) clears the selection.
+            self.split_view.connect_show_sidebar_notify(glib::clone!(
+                #[weak(rename_to = window)]
+                obj,
+                move |split_view| {
+                    if !split_view.shows_sidebar()
+                        && split_view.is_collapsed()
+                        && let Some(selection) = window.imp().selection.get()
+                    {
+                        selection.set_selected(gtk::INVALID_LIST_POSITION);
+                    }
+                }
+            ));
             self.grid_view.set_factory(Some(&factory));
             // gio::Settings::new aborts when the schema is missing, so check first.
             let schema = gio::SettingsSchemaSource::default()
