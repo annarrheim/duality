@@ -1,6 +1,7 @@
 //! GTK4 + libadwaita user interface.
 
 mod new_pair_dialog;
+mod pair_card;
 mod pair_object;
 mod thumbnail;
 mod window;

@@ -91,7 +91,7 @@ impl PairObject {
    - the window content is the "empty" status page for now;
    - `pair-added` triggers `reload()`;
    - build, clippy and tests pass, with no GTK warnings.
-4. [ ] **Cards and gallery** — tier: sonnet — files: `src/ui/pair_card.rs` (new), `data/resources/ui/pair-card.ui` (new), `resources.gresource.xml`, `window.ui`, `window.rs` — uses: Interfaces (PairCard, Window content), Design decisions (Badge style) — done when the GridView shows a card per pair, the "empty" and "gallery" pages switch with the store size, build and clippy pass, and there are no GTK warnings.
+4. [x] **Cards and gallery** — tier: sonnet — files: `src/ui/pair_card.rs` (new), `data/resources/ui/pair-card.ui` (new), `resources.gresource.xml`, `window.ui`, `window.rs` — uses: Interfaces (PairCard, Window content), Design decisions (Badge style) — done when the GridView shows a card per pair, the "empty" and "gallery" pages switch with the store size, build and clippy pass, and there are no GTK warnings.
 5. [ ] **Side pane, Apply and Delete** — tier: sonnet — files: `window.ui`, `window.rs` — uses: Interfaces (Window), Design decisions (Delete confirmation, After Delete, After pane Apply) — done when the pane shows for the selected pair, Apply and Delete work as specified, and build and clippy pass.
 6. [ ] **Watch GSettings** — tier: haiku — files: `window.rs` — uses: Interfaces (Window: background, refresh_applied), Design decisions (Detecting outside changes) — done when:
    - the window keeps `background` alive;

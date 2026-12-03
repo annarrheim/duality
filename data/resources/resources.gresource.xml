@@ -3,5 +3,6 @@
   <gresource prefix="/io/github/annarrheim/Duality/">
     <file compressed="true" preprocess="xml-stripblanks">ui/window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/new-pair-dialog.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks">ui/pair-card.ui</file>
   </gresource>
 </gresources>

@@ -40,7 +40,6 @@ glib::wrapper! {
     pub struct PairObject(ObjectSubclass<imp::PairObject>);
 }
 
-#[allow(dead_code)] // used from S04 T4
 impl PairObject {
     pub fn new(pair: Pair, applied: bool) -> Self {
         let obj: Self = glib::Object::builder().property("applied", applied).build();

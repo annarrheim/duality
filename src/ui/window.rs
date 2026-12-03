@@ -1,27 +1,37 @@
 //! The main application window.
 
+use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
 use super::new_pair_dialog::NewPairDialog;
+use super::pair_card::PairCard;
 use super::pair_object::PairObject;
+use super::thumbnail::ThumbnailCache;
 
 mod imp {
     use std::cell::OnceCell;
 
-    use adw::prelude::AdwDialogExt;
+    use adw::prelude::*;
     use adw::subclass::prelude::*;
     use gtk::{gio, glib};
 
     use duality::core::library::Library;
 
-    #[derive(Debug, gtk::CompositeTemplate)]
+    use super::{PairCard, PairObject, ThumbnailCache};
+
+    #[derive(gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/window.ui")]
     pub struct DualityWindow {
         #[template_child]
         pub toast_overlay: TemplateChild<adw::ToastOverlay>,
+        #[template_child]
+        pub stack: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub grid_view: TemplateChild<gtk::GridView>,
+        pub cache: ThumbnailCache,
         pub library: OnceCell<Library>,
         pub store: gio::ListStore,
     }
@@ -30,6 +40,9 @@ mod imp {
         fn default() -> Self {
             Self {
                 toast_overlay: TemplateChild::default(),
+                stack: TemplateChild::default(),
+                grid_view: TemplateChild::default(),
+                cache: ThumbnailCache::new(),
                 library: OnceCell::new(),
                 store: gio::ListStore::new::<super::PairObject>(),
             }
@@ -68,6 +81,38 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
+            let selection = gtk::SingleSelection::new(Some(self.store.clone()));
+            selection.set_autoselect(false);
+            selection.set_can_unselect(true);
+            let factory = gtk::SignalListItemFactory::new();
+            factory.connect_setup(|_, item| {
+                if let Some(item) = item.downcast_ref::<gtk::ListItem>() {
+                    item.set_child(Some(&PairCard::new()));
+                }
+            });
+            let cache = self.cache.clone();
+            factory.connect_bind(move |_, item| {
+                let Some(item) = item.downcast_ref::<gtk::ListItem>() else {
+                    return;
+                };
+                if let (Some(card), Some(pair)) = (
+                    item.child().and_downcast::<PairCard>(),
+                    item.item().and_downcast::<PairObject>(),
+                ) {
+                    card.bind(&pair, &cache);
+                }
+            });
+            factory.connect_unbind(|_, item| {
+                if let Some(card) = item
+                    .downcast_ref::<gtk::ListItem>()
+                    .and_then(gtk::prelude::ListItemExt::child)
+                    .and_downcast::<PairCard>()
+                {
+                    card.unbind();
+                }
+            });
+            self.grid_view.set_model(Some(&selection));
+            self.grid_view.set_factory(Some(&factory));
             let root = glib::user_data_dir().join("duality");
             match Library::open(root) {
                 Ok(library) => {
@@ -100,6 +145,7 @@ impl DualityWindow {
     pub fn reload(&self) {
         let imp = self.imp();
         imp.store.remove_all();
+        imp.stack.set_visible_child_name("empty");
         let Some(library) = imp.library.get() else {
             return;
         };
@@ -121,6 +167,12 @@ impl DualityWindow {
                 && dark.as_deref() == Some(pair.dark_path().as_path());
             imp.store.append(&PairObject::new(pair, applied));
         }
+        imp.stack
+            .set_visible_child_name(if imp.store.n_items() > 0 {
+                "gallery"
+            } else {
+                "empty"
+            });
     }
 
     pub fn toast(&self, message: &str) {

@@ -90,7 +90,6 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
-#[allow(dead_code)] // used from S04 T4
 impl SplitThumbnail {
     pub fn new() -> Self {
         glib::Object::new()
@@ -162,7 +161,6 @@ pub struct ThumbnailCache {
     inner: Rc<RefCell<CacheMap>>,
 }
 
-#[allow(dead_code)] // used from S04 T4
 impl ThumbnailCache {
     pub fn new() -> Self {
         Self::default()

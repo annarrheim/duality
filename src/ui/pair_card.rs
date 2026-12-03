@@ -1,0 +1,108 @@
+//! A gallery card showing a pair's split thumbnail, name and applied badge.
+
+use adw::subclass::prelude::ObjectSubclassIsExt;
+use gtk::glib;
+use gtk::prelude::*;
+
+use super::pair_object::PairObject;
+use super::thumbnail::ThumbnailCache;
+
+mod imp {
+    use std::cell::RefCell;
+
+    use gtk::glib;
+    use gtk::prelude::*;
+    use gtk::subclass::prelude::*;
+
+    use crate::ui::thumbnail::SplitThumbnail;
+
+    #[derive(Default, gtk::CompositeTemplate)]
+    #[template(resource = "/io/github/annarrheim/Duality/ui/pair-card.ui")]
+    pub struct PairCard {
+        #[template_child]
+        pub thumbnail: TemplateChild<SplitThumbnail>,
+        #[template_child]
+        pub badge: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub name_label: TemplateChild<gtk::Label>,
+        pub current_id: RefCell<Option<String>>,
+        pub binding: RefCell<Option<glib::Binding>>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for PairCard {
+        const NAME: &'static str = "DualityPairCard";
+        type Type = super::PairCard;
+        type ParentType = gtk::Box;
+
+        fn class_init(klass: &mut Self::Class) {
+            SplitThumbnail::ensure_type();
+            klass.bind_template();
+        }
+
+        fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
+            obj.init_template();
+        }
+    }
+
+    impl ObjectImpl for PairCard {}
+    impl WidgetImpl for PairCard {}
+    impl BoxImpl for PairCard {}
+}
+
+glib::wrapper! {
+    pub struct PairCard(ObjectSubclass<imp::PairCard>)
+        @extends gtk::Box, gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
+}
+
+impl PairCard {
+    pub fn new() -> Self {
+        glib::Object::new()
+    }
+
+    pub fn bind(&self, obj: &PairObject, cache: &ThumbnailCache) {
+        let imp = self.imp();
+        self.unbind();
+        let binding = obj
+            .bind_property("applied", &*imp.badge, "visible")
+            .sync_create()
+            .build();
+        imp.binding.replace(Some(binding));
+        imp.name_label.set_label(&obj.name());
+        let id = obj.id();
+        imp.current_id.replace(Some(id.clone()));
+
+        if let Some((light, dark)) = cache.get(&id) {
+            imp.thumbnail.set_textures(Some(&light), Some(&dark));
+            return;
+        }
+        let card = self.clone();
+        let cache = cache.clone();
+        let pair = obj.pair();
+        glib::spawn_future_local(async move {
+            // On error the thumbnail stays empty.
+            if let Ok((light, dark)) = cache.load(&pair).await {
+                let imp = card.imp();
+                if imp.current_id.borrow().as_deref() == Some(pair.id()) {
+                    imp.thumbnail.set_textures(Some(&light), Some(&dark));
+                }
+            }
+        });
+    }
+
+    pub fn unbind(&self) {
+        let imp = self.imp();
+        if let Some(binding) = imp.binding.take() {
+            binding.unbind();
+        }
+        imp.current_id.replace(None);
+        imp.thumbnail.set_textures(None, None);
+    }
+}
+
+impl Default for PairCard {
+    fn default() -> Self {
+        Self::new()
+    }
+}

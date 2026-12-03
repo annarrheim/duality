@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0"/>
+  <template class="DualityPairCard" parent="GtkBox">
+    <property name="orientation">vertical</property>
+    <property name="spacing">6</property>
+    <property name="margin-top">6</property>
+    <property name="margin-bottom">6</property>
+    <property name="margin-start">6</property>
+    <property name="margin-end">6</property>
+    <child>
+      <object class="GtkOverlay">
+        <property name="halign">center</property>
+        <child>
+          <object class="GtkBox">
+            <style>
+              <class name="card"/>
+            </style>
+            <property name="overflow">hidden</property>
+            <child>
+              <object class="DualitySplitThumbnail" id="thumbnail">
+                <property name="width-request">200</property>
+                <property name="height-request">112</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child type="overlay">
+          <object class="GtkLabel" id="badge">
+            <property name="label" translatable="yes">Applied</property>
+            <property name="halign">end</property>
+            <property name="valign">start</property>
+            <property name="margin-top">6</property>
+            <property name="margin-end">6</property>
+            <property name="visible">False</property>
+            <style>
+              <class name="osd"/>
+              <class name="pill"/>
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="GtkLabel" id="name_label">
+        <property name="ellipsize">end</property>
+        <property name="max-width-chars">20</property>
+      </object>
+    </child>
+  </template>
+</interface>
