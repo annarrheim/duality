@@ -124,10 +124,10 @@ On an error, clean up anything already written for the new file as best effort. 
 7. [x] **Narrow-window breakpoint** — tier: haiku — files: `window.ui`, `window.rs` — uses: Interfaces (Breakpoint) — done when at ≤ 600sp the split view collapses into an overlay, closing it clears the selection, and there are no GTK warnings.
 
 ## Acceptance criteria
-- Create a pair with a custom name and "Apply after adding" off, and it's added but not applied
-- Rename a pair, restart, and the new name is kept
-- Replace the dark image of the applied pair, and switching to dark mode shows the new image immediately
-- The window has a minimum size of 720×500, at which the gallery and the side pane both fit side by side, with no overlay (changed 2026-12-03, see Decisions)
+- [x] Create a pair with a custom name and "Apply after adding" off, and it's added but not applied
+- [x] Rename a pair, restart, and the new name is kept
+- [x] Replace the dark image of the applied pair, and switching to dark mode shows the new image immediately
+- [x] The window has a minimum size of 720×500, at which the gallery and the side pane both fit side by side, with no overlay (changed 2026-12-03, see Decisions)
 
 ## Decisions
 - **Minimum window size instead of an overlay** (2026-12-03, user decision). Found by hand: at narrow widths the overlaid pane hid the pairs. The window now has a minimum size of 720×500, and the 600sp breakpoint and its collapse handling were removed. This replaces the original 360 px acceptance criterion.

@@ -144,7 +144,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** M · 4–7 d
 
 ### S05 — New Pair dialog and details pane
-- **Kind:** feature · **Milestone:** M2 · **Status:** in-progress · **Spec:** [05-new-pair-and-details.md](specs/05-new-pair-and-details.md)
+- **Kind:** feature · **Milestone:** M2 · **Status:** done · **Spec:** [05-new-pair-and-details.md](specs/05-new-pair-and-details.md)
 - **Goal:** The UI flows from the mockups work: create, rename, replace images, and apply from the details pane.
 - **Scope:**
   - In: `adw::Dialog` New Pair with name, slots and switches. A details pane with mini-desktop previews, rename, replace image, Apply/Export/Delete, and a breakpoint at 360 px.
@@ -153,9 +153,9 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Brief refs:** §2 feature 1
 - **Deliverables:** dialog and details templates, plus `Library` rename/replace with tests
 - **Acceptance criteria:**
-  - [ ] "Apply after adding" off adds the pair without applying it
-  - [ ] A rename survives a restart. Replacing the dark image of the applied pair shows the new image at once in dark mode.
-  - [ ] Minimum window size 720×500 with gallery and pane side by side (changed from "usable at 360 px")
+  - [x] "Apply after adding" off adds the pair without applying it
+  - [x] A rename survives a restart. Replacing the dark image of the applied pair shows the new image at once in dark mode.
+  - [x] Minimum window size 720×500 with gallery and pane side by side (changed from "usable at 360 px")
 - **Estimate:** M · 5–8 d
 
 ### S06 — Drag and drop
@@ -263,3 +263,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-03: S02 done. Apply, `picture-uri-dark`, style switching and accented paths were checked by hand. Review fixes and a fix for the slot sizes found by hand are recorded in spec 02.
 - 2026-12-03: S03 done. Copies, on-disk layout and the wallpaper surviving deleted originals were checked by hand. Review fixes are recorded in spec 03.
 - 2026-12-03: S04 done. Restart, badge, delete and 50-pair scrolling were checked by hand. Review fixes and visual polish found by hand are recorded in spec 04. Naming and renaming stay in S05.
+- 2026-12-03: S05 done. Checked by hand. Changed by user decision: a 720×500 minimum window size replaces the narrow-window overlay. Review fixes are recorded in spec 05.
