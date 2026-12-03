@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <requires lib="gtk" version="4.0"/>
+  <requires lib="Adw" version="1.0"/>
+  <template class="DualityNewPairDialog" parent="AdwDialog">
+    <property name="title" translatable="yes">New Pair</property>
+    <property name="child">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar"/>
+        </child>
+        <property name="content">
+              <object class="GtkBox">
+                <property name="orientation">vertical</property>
+                <property name="spacing">24</property>
+                <property name="halign">center</property>
+                <property name="valign">center</property>
+                <property name="margin-top">24</property>
+                <property name="margin-bottom">24</property>
+                <property name="margin-start">24</property>
+                <property name="margin-end">24</property>
+                <child>
+                  <object class="GtkBox">
+                    <property name="spacing">24</property>
+                    <property name="homogeneous">True</property>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Light</property>
+                            <style><class name="heading"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkScrolledWindow">
+                            <property name="hscrollbar-policy">never</property>
+                            <property name="vscrollbar-policy">never</property>
+                            <property name="propagate-natural-width">False</property>
+                            <property name="propagate-natural-height">False</property>
+                            <property name="width-request">240</property>
+                            <property name="height-request">135</property>
+                            <property name="overflow">hidden</property>
+                            <style><class name="card"/></style>
+                            <property name="child">
+                              <object class="GtkPicture" id="light_picture">
+                                <property name="content-fit">cover</property>
+                                <property name="can-shrink">True</property>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton">
+                            <property name="label" translatable="yes">Choose…</property>
+                            <property name="halign">center</property>
+                            <signal name="clicked" handler="on_choose_light" swapped="yes"/>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkLabel">
+                            <property name="label" translatable="yes">Dark</property>
+                            <style><class name="heading"/></style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkScrolledWindow">
+                            <property name="hscrollbar-policy">never</property>
+                            <property name="vscrollbar-policy">never</property>
+                            <property name="propagate-natural-width">False</property>
+                            <property name="propagate-natural-height">False</property>
+                            <property name="width-request">240</property>
+                            <property name="height-request">135</property>
+                            <property name="overflow">hidden</property>
+                            <style><class name="card"/></style>
+                            <property name="child">
+                              <object class="GtkPicture" id="dark_picture">
+                                <property name="content-fit">cover</property>
+                                <property name="can-shrink">True</property>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton">
+                            <property name="label" translatable="yes">Choose…</property>
+                            <property name="halign">center</property>
+                            <signal name="clicked" handler="on_choose_dark" swapped="yes"/>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="apply_button">
+                    <property name="label" translatable="yes">Apply</property>
+                    <property name="halign">center</property>
+                    <property name="sensitive">False</property>
+                    <signal name="clicked" handler="on_apply" swapped="yes"/>
+                    <style><class name="suggested-action"/><class name="pill"/></style>
+                  </object>
+                </child>
+              </object>
+        </property>
+      </object>
+    </property>
+  </template>
+</interface>
