@@ -9,7 +9,7 @@
 ## Scope
 - `data/io.github.annarrheim.Duality.desktop`:
   - `Exec=duality %F`
-  - `Categories=GTK;GNOME;Utility;DesktopSettings;`
+  - `Categories=GTK;GNOME;Settings;DesktopSettings;`
 - `data/io.github.annarrheim.Duality.metainfo.xml` (AppStream), with a description, screenshots (from `docs/screenshots`), releases and `content_rating`
 - Icons:
   - `data/icons/hicolor/scalable/apps/io.github.annarrheim.Duality.svg`
@@ -55,7 +55,7 @@ Exec=duality %F
 Icon=io.github.annarrheim.Duality
 Terminal=false
 Type=Application
-Categories=GTK;GNOME;Utility;DesktopSettings;
+Categories=GTK;GNOME;Settings;DesktopSettings;
 Keywords=wallpaper;background;dark;light;
 MimeType=image/jpeg;image/png;image/webp;image/heif;image/heic;image/jxl;image/tiff;image/bmp;image/svg+xml;
 StartupNotify=true
@@ -89,7 +89,7 @@ DBusActivatable=false
 - `NewPairDialog::prefill(&self, paths: Vec<PathBuf>)` sends the first path to the Light slot and the second to the Dark slot, through `load_preview`. That keeps the format check and the name pre-fill.
 
 ## Tasks
-1. [ ] **Icons**: tier: sonnet. Files: the two icon SVGs. Uses: Interfaces (Icon). Done when both files are valid SVG (`xmllint --noout`) and render (`gdk-pixbuf` loads them).
+1. [x] **Icons**: tier: sonnet. Files: the two icon SVGs. Uses: Interfaces (Icon). Done when both files are valid SVG (`xmllint --noout`) and render (`gdk-pixbuf` loads them).
 2. [ ] **Desktop and metainfo files, cargo-deb config and build script**: tier: haiku. Files: `data/io.github.annarrheim.Duality.desktop`, `data/io.github.annarrheim.Duality.metainfo.xml`, `Cargo.toml` (`[package.metadata.deb]` as in Scope), `scripts/build-deb.sh`. Uses: Scope, Interfaces (Desktop file, Metainfo). Done when `desktop-file-validate` and `appstreamcli validate --no-net` pass.
 3. [ ] **Open handler**: tier: sonnet. Files: `src/main.rs`, `src/ui/mod.rs`, `src/ui/window.rs`, `src/ui/new_pair_dialog.rs`. Uses: Interfaces (Open handling). Done when build, fmt, clippy and test pass.
 
