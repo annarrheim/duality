@@ -129,7 +129,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** XS · 0.5–1 d
 
 ### S04 — Library gallery
-- **Kind:** feature · **Milestone:** M2 · **Status:** in-progress · **Spec:** [04-library-gallery.md](specs/04-library-gallery.md)
+- **Kind:** feature · **Milestone:** M2 · **Status:** done · **Spec:** [04-library-gallery.md](specs/04-library-gallery.md)
 - **Goal:** Saved pairs appear in a grid that survives restarts, and each can be applied or deleted.
 - **Scope:**
   - In: `PairObject` and `ListStore`, a `GridView` with split thumbnails, an Applied badge kept in sync with outside changes, a simple side pane, delete confirmation, the empty state, and the New Pair button opening a plain dialog
@@ -138,9 +138,9 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Brief refs:** §2 feature 3
 - **Deliverables:** gallery widgets and templates
 - **Acceptance criteria:**
-  - [ ] 3 pairs persist across a restart, and the badge follows Apply and outside changes
-  - [ ] Delete removes the pair from disk and from the grid
-  - [ ] Scrolling stays smooth with 50 pairs (thumbnails load asynchronously)
+  - [x] 3 pairs persist across a restart, and the badge follows Apply and outside changes
+  - [x] Delete removes the pair from disk and from the grid
+  - [x] Scrolling stays smooth with 50 pairs (thumbnails load asynchronously)
 - **Estimate:** M · 4–7 d
 
 ### S05 — New Pair dialog and details pane
@@ -262,3 +262,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-03: S01 done (window checks passed by hand).
 - 2026-12-03: S02 done. Apply, `picture-uri-dark`, style switching and accented paths were checked by hand. Review fixes and a fix for the slot sizes found by hand are recorded in spec 02.
 - 2026-12-03: S03 done. Copies, on-disk layout and the wallpaper surviving deleted originals were checked by hand. Review fixes are recorded in spec 03.
+- 2026-12-03: S04 done. Restart, badge, delete and 50-pair scrolling were checked by hand. Review fixes and visual polish found by hand are recorded in spec 04. Naming and renaming stay in S05.

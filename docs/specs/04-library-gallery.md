@@ -100,10 +100,10 @@ impl PairObject {
    - build and clippy pass.
 
 ## Acceptance criteria
-- Add 3 pairs, restart the app, and all 3 are shown
-- Applying pair B moves the badge to B. Changing the wallpaper in GNOME Settings to a stock image removes the badge.
-- Deleting a pair removes it from disk and from the grid
-- Scrolling stays smooth with 50 pairs, because thumbnails load asynchronously
+- [x] Add 3 pairs, restart the app, and all 3 are shown
+- [x] Applying pair B moves the badge to B. Changing the wallpaper in GNOME Settings to a stock image removes the badge.
+- [x] Deleting a pair removes it from disk and from the grid
+- [x] Scrolling stays smooth with 50 pairs, because thumbnails load asynchronously
 
 ## Decisions
 - The gallery is sorted by date added, newest first.
