@@ -244,7 +244,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** S · 2–4 d
 
 ### S11 — Polish and README
-- **Kind:** hardening · **Milestone:** M4 · **Status:** specced · **Spec:** [11-polish-and-readme.md](specs/11-polish-and-readme.md)
+- **Kind:** hardening · **Milestone:** M4 · **Status:** in-progress · **Spec:** [11-polish-and-readme.md](specs/11-polish-and-readme.md)
 - **Goal:** v1.0: undo, search, shortcuts, robust errors, and a README you can follow with real screenshots.
 - **Scope:**
   - In: undo for Apply and Delete, search, accelerators, remembered window state (GSettings schema), handling of missing or corrupt pairs, disk-full and permission messages, the final README and screenshots
