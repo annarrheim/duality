@@ -60,7 +60,9 @@ mod imp {
         #[template_child]
         pub apply_button: TemplateChild<gtk::Button>,
         #[template_child]
-        pub apply_content: TemplateChild<adw::ButtonContent>,
+        pub apply_icon: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub apply_label: TemplateChild<gtk::Label>,
         pub selection: OnceCell<gtk::SingleSelection>,
         pub cache: ThumbnailCache,
         pub library: OnceCell<Library>,
@@ -94,7 +96,8 @@ mod imp {
                 replace_light_row: TemplateChild::default(),
                 replace_dark_row: TemplateChild::default(),
                 apply_button: TemplateChild::default(),
-                apply_content: TemplateChild::default(),
+                apply_icon: TemplateChild::default(),
+                apply_label: TemplateChild::default(),
                 selection: OnceCell::new(),
                 cache: ThumbnailCache::new(),
                 library: OnceCell::new(),
@@ -587,13 +590,9 @@ impl DualityWindow {
     fn update_apply_button(&self, applied: bool) {
         let imp = self.imp();
         imp.apply_button.set_sensitive(!applied);
-        imp.apply_content
+        imp.apply_label
             .set_label(if applied { "Applied" } else { "Apply" });
-        imp.apply_content.set_icon_name(if applied {
-            "object-select-symbolic"
-        } else {
-            ""
-        });
+        imp.apply_icon.set_visible(applied);
     }
 
     /// Shows the pair's previews, loading them first when they are not cached.

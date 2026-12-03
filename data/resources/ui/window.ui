@@ -163,8 +163,20 @@
                             <property name="halign">center</property>
                             <signal name="clicked" handler="on_apply" swapped="yes"/>
                             <property name="child">
-                              <object class="AdwButtonContent" id="apply_content">
-                                <property name="label" translatable="yes">Apply</property>
+                              <object class="GtkBox">
+                                <property name="spacing">6</property>
+                                <property name="halign">center</property>
+                                <child>
+                                  <object class="GtkImage" id="apply_icon">
+                                    <property name="icon-name">object-select-symbolic</property>
+                                    <property name="visible">False</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="apply_label">
+                                    <property name="label" translatable="yes">Apply</property>
+                                  </object>
+                                </child>
                               </object>
                             </property>
                             <style>
