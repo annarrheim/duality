@@ -94,13 +94,14 @@ DBusActivatable=false
 3. [x] **Open handler**: tier: sonnet. Files: `src/main.rs`, `src/ui/mod.rs`, `src/ui/window.rs`, `src/ui/new_pair_dialog.rs`. Uses: Interfaces (Open handling). Done when build, fmt, clippy and test pass.
 
 ## Acceptance criteria
-- `scripts/build-deb.sh` produces `target/debian/duality_<ver>_amd64.deb`
-- `lintian` shows no errors, and `desktop-file-validate` and `appstreamcli validate` pass
-- After installing, Duality appears in the app grid with its icon and launches
-- Opening one or two images with Duality from Files opens New Pair with them
-- `sudo apt remove duality` removes everything outside `$HOME`
+- [x] `scripts/build-deb.sh` produces `target/debian/duality_<ver>_amd64.deb` (`duality_0.1.0_amd64.deb`)
+- [x] `lintian` shows no errors, and `desktop-file-validate` and `appstreamcli validate` pass
+- [x] After installing, Duality appears in the app grid with its icon and launches
+- [x] Opening one or two images with Duality from Files opens New Pair with them
+- [x] `sudo apt remove duality` removes everything outside `$HOME`
 
 ## Decisions
+- **Two lintian warnings accepted** (2026-12-04). lintian reports no errors. It warns `no-manual-page`, because a GUI app has no man page, and `wrong-name-for-changelog-of-native-package`, because cargo-deb always names the file `changelog.Debian.gz`. Neither affects installing or running the app.
 - **Website URL** (2026-12-04, user decision, plan D3): `https://github.com/annarrheim/duality` is confirmed. The metainfo screenshots point at that repo's raw files.
 - **Icon concept** (2026-12-04, user decision): it looks like a pair card from the gallery (see Interfaces).
 - **MimeType lists the accepted image formats** (2026-12-04), so Files offers "Open With Duality" for exactly the formats `core::images` accepts (S13).

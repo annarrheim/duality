@@ -228,7 +228,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** XS · < 0.5 d
 
 ### S10 — Packaging
-- **Kind:** release · **Milestone:** M4 · **Status:** in-progress · **Spec:** [10-packaging.md](specs/10-packaging.md)
+- **Kind:** release · **Milestone:** M4 · **Status:** done · **Spec:** [10-packaging.md](specs/10-packaging.md)
 - **Goal:** `cargo deb` produces a `.deb` that installs and launches from the app grid.
 - **Scope:**
   - In: `.desktop` file, AppStream metainfo, icons, `[package.metadata.deb]`, `HANDLES_OPEN` for images
@@ -238,8 +238,8 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Brief refs:** §6 "Packaging"; §2 success criteria
 - **Deliverables:** files under `data/`, `scripts/build-deb.sh`, a `.deb`
 - **Acceptance criteria:**
-  - [ ] lintian shows no errors. `desktop-file-validate` and `appstreamcli validate` pass.
-  - [ ] It installs and launches with its icon. `apt remove` cleans up everything outside `$HOME`.
+  - [x] lintian shows no errors. `desktop-file-validate` and `appstreamcli validate` pass.
+  - [x] It installs and launches with its icon. `apt remove` cleans up everything outside `$HOME`.
   - [x] The website URL is confirmed (D3) before the metainfo ships
 - **Estimate:** S · 2–4 d
 
@@ -285,3 +285,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: S06 done. Drops onto the New Pair slots were checked by hand from Files, including the rejections. Review fixes are recorded in spec 06: sniffing by content, and the dialog's own toasts.
 - 2026-12-04: S07 done. Checked by hand on GNOME 51: the Settings listing, picking the pair from Settings, toggling, deleting and restarting. Review fixes are recorded in spec 07.
 - 2026-12-04: scope cut D8 (user decision): S08 (CLI) and S09 (import/export) dropped, and the Unsplash roadmap removed. S14 added and done: the Export button is removed and the docs updated. S10 now depends on S01–S07, S13 and S14, without the `.duality` MIME type or completions.
+- 2026-12-04: S10 done. Checked by hand: installing the `.deb`, the app-grid icon and launch, Open With from Files, and `apt remove`. lintian shows no errors and 2 accepted warnings. The review fixes are recorded in spec 10.
