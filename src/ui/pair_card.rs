@@ -27,6 +27,7 @@ mod imp {
         pub name_label: TemplateChild<gtk::Label>,
         pub current_id: RefCell<Option<String>>,
         pub binding: RefCell<Option<glib::Binding>>,
+        pub name_binding: RefCell<Option<glib::Binding>>,
     }
 
     #[glib::object_subclass]
@@ -69,7 +70,11 @@ impl PairCard {
             .sync_create()
             .build();
         imp.binding.replace(Some(binding));
-        imp.name_label.set_label(&obj.name());
+        let name_binding = obj
+            .bind_property("name", &*imp.name_label, "label")
+            .sync_create()
+            .build();
+        imp.name_binding.replace(Some(name_binding));
         let id = obj.id();
         imp.current_id.replace(Some(id.clone()));
 
@@ -94,6 +99,9 @@ impl PairCard {
     pub fn unbind(&self) {
         let imp = self.imp();
         if let Some(binding) = imp.binding.take() {
+            binding.unbind();
+        }
+        if let Some(binding) = imp.name_binding.take() {
             binding.unbind();
         }
         imp.current_id.replace(None);

@@ -6,7 +6,7 @@ use gtk::glib;
 use duality::core::library::Pair;
 
 mod imp {
-    use std::cell::{Cell, OnceCell, RefCell};
+    use std::cell::{Cell, RefCell};
 
     use adw::subclass::prelude::*;
     use gtk::glib;
@@ -14,16 +14,27 @@ mod imp {
 
     use duality::core::library::Pair;
 
-    #[derive(Debug, Default, glib::Properties)]
+    #[derive(Debug, glib::Properties)]
     #[properties(wrapper_type = super::PairObject)]
     pub struct PairObject {
-        pub pair: OnceCell<Pair>,
+        pub pair: RefCell<Option<Pair>>,
         #[property(get)]
         pub id: RefCell<String>,
         #[property(get)]
         pub name: RefCell<String>,
         #[property(get, set)]
         pub applied: Cell<bool>,
+    }
+
+    impl Default for PairObject {
+        fn default() -> Self {
+            Self {
+                pair: RefCell::new(None),
+                id: RefCell::new(String::new()),
+                name: RefCell::new(String::new()),
+                applied: Cell::new(false),
+            }
+        }
     }
 
     #[glib::object_subclass]
@@ -43,21 +54,26 @@ glib::wrapper! {
 impl PairObject {
     pub fn new(pair: Pair, applied: bool) -> Self {
         let obj: Self = glib::Object::builder().property("applied", applied).build();
-        let imp = obj.imp();
+        obj.set_pair(pair);
+        obj
+    }
+
+    /// Replaces the wrapped pair and notifies `id` and `name` listeners.
+    pub fn set_pair(&self, pair: Pair) {
+        let imp = self.imp();
         imp.id.replace(pair.id().to_owned());
         imp.name.replace(pair.name().to_owned());
-        imp.pair
-            .set(pair)
-            .expect("the pair is set once, right after construction");
-        obj
+        imp.pair.replace(Some(pair));
+        self.notify_id();
+        self.notify_name();
     }
 
     /// A clone of the wrapped pair.
     pub fn pair(&self) -> Pair {
         self.imp()
             .pair
-            .get()
-            .cloned()
+            .borrow()
+            .clone()
             .expect("the pair is set in `new`")
     }
 }
