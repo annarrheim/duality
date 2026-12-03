@@ -16,7 +16,6 @@ A pair can be exported to a single `.duality` file and imported on another machi
 - GUI:
   - **Export…** in the details pane opens a save dialog, with `<name>.duality` as the default file name
   - **Import…** in the header bar opens a file dialog that can import several `.duality` files at once
-  - Dropping `.duality` files onto the gallery imports them (extends stage 06)
 - CLI:
   - `duality export <id|name> [-o file]`
   - `duality import <file>... [--apply]`
@@ -25,6 +24,7 @@ A pair can be exported to a single `.duality` file and imported on another machi
 
 ## Out of scope
 - Bundles of several pairs in one archive (possible later)
+- Drag and drop of `.duality` files, in or out: import only through **Import…** (and the CLI), export only through **Export…** (user decision, 2026-12-03)
 
 ## Design notes
 - `src/core/archive.rs` uses the `zip` crate. Images are stored without compression, since JPEG and PNG are already compressed.
@@ -33,7 +33,7 @@ A pair can be exported to a single `.duality` file and imported on another machi
 
 ## Tasks
 - [ ] Add the archive writer and reader, with tests for round-trip, path traversal, oversize and a missing manifest
-- [ ] Add the Export and Import actions to the GUI, and handle `.duality` drops
+- [ ] Add the Export and Import actions to the GUI
 - [ ] Add the CLI subcommands
 
 ## Acceptance criteria
@@ -47,3 +47,4 @@ None.
 
 ## Decisions
 - **The container stays zip, not HEIC** (2026-12-03). HEIC would move the untrusted-input risk into a more complex image decoder, re-encode the images with quality loss, and need the manifest kept in XMP metadata. Path traversal is handled with the `zip` crate's `enclosed_name()`. Importing macOS `.heic` light/dark wallpapers is not planned.
+- **No drag and drop for archives** (2026-12-03, user decision). S06 now covers only the New Pair slots, so there is no gallery drop target to extend. `.duality` files are imported through **Import…** and exported through **Export…**, plus the CLI.
