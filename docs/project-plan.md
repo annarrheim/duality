@@ -144,7 +144,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** M · 4–7 d
 
 ### S05 — New Pair dialog and details pane
-- **Kind:** feature · **Milestone:** M2 · **Status:** specced · **Spec:** [05-new-pair-and-details.md](specs/05-new-pair-and-details.md)
+- **Kind:** feature · **Milestone:** M2 · **Status:** in-progress · **Spec:** [05-new-pair-and-details.md](specs/05-new-pair-and-details.md)
 - **Goal:** The UI flows from the mockups work: create, rename, replace images, and apply from the details pane.
 - **Scope:**
   - In: `adw::Dialog` New Pair with name, slots and switches. A details pane with mini-desktop previews, rename, replace image, Apply/Export/Delete, and a breakpoint at 360 px.
