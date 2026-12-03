@@ -6,6 +6,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 
+use duality::core::images;
 use duality::core::library::{Library, Pair, Variant};
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
@@ -520,6 +521,7 @@ impl DualityWindow {
         }
         let job_id = id.clone();
         let result = gio::spawn_blocking(move || {
+            images::check(&path).map_err(|err| err.to_string())?;
             Library::open(glib::user_data_dir().join("duality"))
                 .and_then(|library| library.replace_image(&job_id, variant, &path))
                 .map_err(|err| err.to_string())

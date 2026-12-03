@@ -51,3 +51,9 @@ gridview.duality-grid > child {
   font-size: smaller;
   background-color: alpha(currentColor, 0.1);
 }
+
+.drop-target {
+  outline: 2px dashed var(--accent-color);
+  outline-offset: -2px;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent);
+}

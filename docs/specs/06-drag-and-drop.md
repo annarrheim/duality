@@ -91,7 +91,7 @@ pub fn attach(widget: &impl IsA<gtk::Widget>, on_drop: impl Fn(Result<PathBuf, D
    - a `.txt` file is `NotAnImage`;
    - a 16385×1 PNG is `TooLarge`;
    - a missing file is `Io`.
-2. [ ] **`ui::dnd`, CSS and wiring**: tier: sonnet. Files: `src/ui/dnd.rs` (new), `src/ui/mod.rs`, `data/resources/style.css`, `src/ui/new_pair_dialog.rs`, `src/ui/window.rs`. Uses: Interfaces (ui::dnd, Intake). Done when:
+2. [x] **`ui::dnd`, CSS and wiring**: tier: sonnet. Files: `src/ui/dnd.rs` (new), `src/ui/mod.rs`, `data/resources/style.css`, `src/ui/new_pair_dialog.rs`, `src/ui/window.rs`. Uses: Interfaces (ui::dnd, Intake). Done when:
    - both slots accept a drop, with the hover class;
    - `load_preview` and the details-pane replace both run `images::check` first;
    - build, fmt, clippy and test pass.

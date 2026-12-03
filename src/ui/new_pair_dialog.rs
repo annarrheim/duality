@@ -5,6 +5,7 @@ use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gdk, gdk_pixbuf, gio, glib};
 use std::path::PathBuf;
 
+use duality::core::images;
 use duality::core::library::Library;
 use duality::core::wallpaper::GSettingsBackend;
 
@@ -32,6 +33,10 @@ mod imp {
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/new-pair-dialog.ui")]
     pub struct NewPairDialog {
+        #[template_child]
+        pub light_drop_area: TemplateChild<gtk::Overlay>,
+        #[template_child]
+        pub dark_drop_area: TemplateChild<gtk::Overlay>,
         #[template_child]
         pub light_picture: TemplateChild<gtk::Picture>,
         #[template_child]
@@ -139,6 +144,8 @@ impl NewPairDialog {
     pub fn new(window: &DualityWindow) -> Self {
         let dialog: Self = glib::Object::new();
         let _ = dialog.imp().window.set(window.downgrade());
+        dialog.setup_drop(Slot::Light);
+        dialog.setup_drop(Slot::Dark);
         dialog
     }
 
@@ -159,6 +166,24 @@ impl NewPairDialog {
         if let Some(window) = self.parent_window() {
             window.toast(message);
         }
+    }
+
+    fn setup_drop(&self, slot: Slot) {
+        let imp = self.imp();
+        let area = match slot {
+            Slot::Light => &*imp.light_drop_area,
+            Slot::Dark => &*imp.dark_drop_area,
+        };
+        let this = self.downgrade();
+        super::dnd::attach(area, move |dropped| {
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            match dropped {
+                Ok(path) => this.load_preview(slot, path),
+                Err(err) => this.toast_parent(&err.to_string()),
+            }
+        });
     }
 
     /// Opens a file dialog filtered to images and loads the choice into `slot`.
@@ -214,10 +239,12 @@ impl NewPairDialog {
         glib::spawn_future_local(async move {
             let decode_path = path.clone();
             let decoded = gio::spawn_blocking(move || {
-                let texture = gdk::Texture::from_file(&gio::File::for_path(&decode_path))?;
+                images::check(&decode_path).map_err(|err| Some(err.to_string()))?;
+                let texture = gdk::Texture::from_file(&gio::File::for_path(&decode_path))
+                    .map_err(|_| None)?;
                 let size = gdk_pixbuf::Pixbuf::file_info(&decode_path)
                     .map_or((texture.width(), texture.height()), |(_, w, h)| (w, h));
-                Ok::<_, glib::Error>((texture, size))
+                Ok::<_, Option<String>>((texture, size))
             })
             .await;
             // Drop stale results: the slot's pending path must still be the one we decoded.
@@ -232,6 +259,8 @@ impl NewPairDialog {
             pending.take();
             if let Ok(Ok((texture, size))) = decoded {
                 this.set_slot(slot, path, &texture, size);
+            } else if let Ok(Err(Some(message))) = decoded {
+                this.toast_parent(&message);
             } else {
                 let name = path
                     .file_name()
