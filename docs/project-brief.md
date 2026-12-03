@@ -165,3 +165,4 @@ Stages 00–01 are already done (about 1–2 days).
 - 2026-12-03: learning GTK development added as a goal; the overlap risk downgraded to low impact.
 - 2026-12-03: Ubuntu background spike passed; risk lowered.
 - 2026-12-03: author name settled as "Anler Hernández Peral <anler86+git@gmail.com>" everywhere; open question removed.
+- 2026-12-04: the image-format risk is settled by spike S13. GNOME Shell 51 draws JPEG, PNG, WebP, HEIC, JPEG XL, TIFF, BMP and SVG, and images up to 16K. It does not draw AVIF, although GTK previews it. `core::images` accepts the drawable formats, up to 16384 px per side and 200 MB. See the Decisions in spec 06.

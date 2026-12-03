@@ -115,7 +115,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** M · 4–7 d
 
 ### S13 — Spike: wallpaper image formats
-- **Kind:** spike · **Milestone:** M2 · **Status:** todo · **Spec:** —
+- **Kind:** spike · **Milestone:** M2 · **Status:** done · **Spec:** —
 - **Goal:** Decide which image formats and sizes `core::images` accepts, based on what GNOME Shell 51 on Ubuntu 26.10 actually draws as a background.
 - **Scope:**
   - In: try JPEG, PNG, WebP, AVIF, HEIC, JXL, SVG, TIFF, and an 8K+ image, by setting them with `gsettings` and previewing them in GTK. Note time-to-draw and memory for the large one.
@@ -124,8 +124,8 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Brief refs:** risk "Image formats GTK can preview but Shell can't draw"; §6 "Image decoding and previews"
 - **Deliverables:** a format table and a size limit, recorded under Decisions in `06-drag-and-drop.md` (where `core::images` is introduced), plus a line in the brief
 - **Acceptance criteria:**
-  - [ ] Every tested format is marked as working in Shell, previewing in GTK, or both
-  - [ ] The allowed list and the maximum dimensions/size are written down
+  - [x] Every tested format is marked as working in Shell, previewing in GTK, or both
+  - [x] The allowed list and the maximum dimensions/size are written down
 - **Estimate:** XS · 0.5–1 d
 
 ### S04 — Library gallery
@@ -266,3 +266,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-03: S05 done. Checked by hand. Changed by user decision: a 720×500 minimum window size replaces the narrow-window overlay. Review fixes are recorded in spec 05.
 
 - 2026-12-03: S06 narrowed to drag and drop onto the New Pair slots only (user decision). Estimate lowered from 2–4 to 1–2 days.
+- 2026-12-04: S13 done. Shell draws every tested format except AVIF. Limits: 16384 px per side and 200 MB per file. Recorded in the spec 06 Decisions and in the brief.

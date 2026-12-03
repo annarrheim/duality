@@ -43,3 +43,19 @@ None.
 
 ## Decisions
 - **Slots only** (2026-12-03, user decision): drag and drop is limited to the New Pair Light and Dark slots, one image each. Gallery and empty-state drops, details-preview drops, 2-image dialog drops and the Swap button were removed from scope.
+- **Accepted image formats** (2026-12-04, from spike S13 on Ubuntu 26.10 / GNOME Shell 51). The test images were set with `gsettings` for both keys and checked by eye. GTK was checked with a scaled `GdkPixbuf` decode and `Gdk.Texture.new_from_filename`.
+
+  | Format | Sniffed content type | GTK preview | Shell draws it | Accepted |
+  |---|---|---|---|---|
+  | JPEG | `image/jpeg` | yes | yes | yes |
+  | PNG | `image/png` | yes | yes | yes |
+  | WebP | `image/webp` | yes | yes | yes |
+  | HEIC/HEIF | `image/heif`, `image/heic` | yes | yes | yes |
+  | JPEG XL | `image/jxl` | yes | yes | yes |
+  | TIFF | `image/tiff` | yes | yes | yes |
+  | BMP | `image/bmp` | yes | yes | yes |
+  | SVG | `image/svg+xml` | yes | yes | yes |
+  | AVIF | `image/avif` | yes | **no** | **no** |
+
+  `core::images::is_supported` accepts exactly the "yes" rows, decided by the sniffed content type and not by the extension. AVIF and any other type are rejected with a message naming the format, for example "AVIF images can't be used as wallpaper by GNOME Shell". There is no conversion (out of scope).
+- **Size limits** (2026-12-04, from S13). Shell drew 8K (7680×4320) and 16K (15360×8640) JPEGs. In GTK, the 16K JPEG decoded to a thumbnail in about 1 s, with a peak of about 440 MiB. Limits: at most **16384 px** per side (a common GPU texture limit, just above the largest tested image) and at most **200 MB** per file (the same as the S09 archive limit). Larger images are rejected with a message. Dimensions are read from the image header (`GdkPixbuf::Pixbuf::file_info`), never by a full decode.
