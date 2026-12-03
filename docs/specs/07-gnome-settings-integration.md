@@ -84,7 +84,7 @@ How `sync_gnome_properties` works:
    - an orphan `duality-x.xml` and a leftover `.xml.tmp` are removed;
    - `other.xml` and `duality-notes.txt` are left untouched, with the same content;
    - with no folder configured, sync is a no-op.
-2. [ ] **Call sync from the UI**: tier: sonnet. Files: `src/ui/window.rs`, `src/ui/new_pair_dialog.rs`. Uses: Interfaces (UI). Done when sync runs at startup and after every mutation, and build, fmt, clippy and test pass.
+2. [x] **Call sync from the UI**: tier: sonnet. Files: `src/ui/window.rs`, `src/ui/new_pair_dialog.rs`. Uses: Interfaces (UI). Done when sync runs at startup and after every mutation, and build, fmt, clippy and test pass.
 
 ## Acceptance criteria
 - Turn the switch on, open Settings › Appearance, and the pair is listed with its light/dark thumbnail. Selecting it there changes the wallpaper.

@@ -339,7 +339,9 @@ impl NewPairDialog {
             let worker_root = root.clone();
             let toast_name = name.clone();
             let added = gio::spawn_blocking(move || {
-                let library = Library::open(worker_root)?;
+                let library = Library::open(worker_root)?.with_gnome_properties(
+                    glib::user_data_dir().join("gnome-background-properties"),
+                );
                 let pair = library.add(&name, &light, &dark)?;
                 let id = pair.id().to_owned();
                 if !show {
@@ -368,6 +370,9 @@ impl NewPairDialog {
             this.close();
             if apply {
                 let applied = Library::open(root).and_then(|library| {
+                    let library = library.with_gnome_properties(
+                        glib::user_data_dir().join("gnome-background-properties"),
+                    );
                     let backend = GSettingsBackend::new()?;
                     library.apply(&id, &backend)
                 });

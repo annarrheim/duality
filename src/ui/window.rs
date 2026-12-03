@@ -121,6 +121,7 @@ mod imp {
             dialog.connect_pair_added(move |_, id| {
                 target.reload();
                 target.select_id(id);
+                target.sync_settings();
             });
             dialog.present(Some(&*window));
         }
@@ -252,11 +253,11 @@ mod imp {
                 let _ = background.string("picture-uri-dark");
                 self.background.replace(Some(background));
             }
-            let root = glib::user_data_dir().join("duality");
-            match Library::open(root) {
+            match super::open_library() {
                 Ok(library) => {
                     let _ = self.library.set(library);
                     obj.reload();
+                    obj.sync_settings();
                 }
                 Err(err) => obj.toast(&err.to_string()),
             }
@@ -277,6 +278,12 @@ glib::wrapper! {
 
 /// The (light, dark) wallpaper paths GNOME currently uses.
 /// Any error reading them means none is applied.
+fn open_library() -> Result<Library, duality::core::library::LibraryError> {
+    Library::open(glib::user_data_dir().join("duality")).map(|library| {
+        library.with_gnome_properties(glib::user_data_dir().join("gnome-background-properties"))
+    })
+}
+
 fn current_wallpaper() -> (Option<PathBuf>, Option<PathBuf>) {
     GSettingsBackend::new()
         .and_then(|backend| backend.current())
@@ -437,6 +444,7 @@ impl DualityWindow {
                 Ok(pair) => {
                     imp.subtitle_label.set_label(&subtitle(&pair));
                     object.set_pair(pair);
+                    self.sync_settings();
                 }
                 Err(err) => self.toast(&err.to_string()),
             }
@@ -457,7 +465,10 @@ impl DualityWindow {
             return;
         }
         match library.set_show_in_settings(&object.id(), active) {
-            Ok(pair) => object.set_pair(pair),
+            Ok(pair) => {
+                object.set_pair(pair);
+                self.sync_settings();
+            }
             Err(err) => {
                 self.toast(&err.to_string());
                 imp.updating_pane.set(true);
@@ -522,7 +533,7 @@ impl DualityWindow {
         let job_id = id.clone();
         let result = gio::spawn_blocking(move || {
             images::check(&path).map_err(|err| err.to_string())?;
-            Library::open(glib::user_data_dir().join("duality"))
+            open_library()
                 .and_then(|library| library.replace_image(&job_id, variant, &path))
                 .map_err(|err| err.to_string())
         })
@@ -541,6 +552,7 @@ impl DualityWindow {
         };
         object.set_pair(pair);
         imp.cache.remove(&id);
+        self.sync_settings();
         if was_applied && let Some(library) = imp.library.get() {
             let applied = GSettingsBackend::new()
                 .map_err(|err| err.to_string())
@@ -683,7 +695,17 @@ impl DualityWindow {
         }
         imp.cache.remove(&id);
         self.update_page();
+        self.sync_settings();
         self.toast(&format!("\"{}\" deleted", pair.name()));
+    }
+
+    fn sync_settings(&self) {
+        let Some(library) = self.imp().library.get() else {
+            return;
+        };
+        if let Err(err) = library.sync_gnome_properties() {
+            self.toast(&format!("Couldn't update GNOME Settings: {err}"));
+        }
     }
 
     pub fn toast(&self, message: &str) {
