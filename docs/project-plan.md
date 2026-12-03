@@ -21,7 +21,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 |-----------|---------|-------|----------|
 | Foundation | Repo, empty window, platform risk settled | S00, S01, S12 | 1.7–3.5 d (mostly done) |
 | MVP | A chosen pair is applied, follows the style, and survives deleted originals | S02, S03 | 6–11 d |
-| M2: usable app | Gallery, New Pair dialog and details pane, drag and drop | S13, S04, S05, S06 | 11.5–20 d |
+| M2: usable app | Gallery, New Pair dialog and details pane, drag and drop onto the New Pair slots | S13, S04, S05, S06 | 10.5–18 d |
 | M3: platform citizen | Pairs listed in GNOME Settings, and a CLI on the same library | S07, S08 | 4–7 d |
 | M4: shareable and shippable | `.duality` archives, `.deb`, polish and README | S09, S10, S11 | 10–17 d |
 
@@ -160,18 +160,18 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 
 ### S06 — Drag and drop
 - **Kind:** feature · **Milestone:** M2 · **Status:** specced · **Spec:** [06-drag-and-drop.md](specs/06-drag-and-drop.md)
-- **Goal:** Images dragged from Files work on the slots, the previews and the gallery.
+- **Goal:** Images dragged from Files can be dropped onto the New Pair dialog's Light and Dark slots.
 - **Scope:**
-  - In: the drop-target table from the spec, hover styling, Swap, and `core::images` as the single intake point using S13's rules
-  - Out: dragging pairs out, remote URLs
+  - In: one drop target per New Pair slot (one image each), hover styling, and `core::images` as the single intake point using S13's rules
+  - Out: drops on the gallery, the empty state, the details previews or elsewhere in the dialog; multi-image drops and Swap (user decision, 2026-12-03); dragging pairs out; remote URLs
 - **Depends on:** S05, S13
 - **Brief refs:** §2 feature 1; risk "Image formats…"
-- **Deliverables:** `src/core/images.rs` with tests, and drop targets in the UI
+- **Deliverables:** `src/core/images.rs` with tests, `ui::dnd`, and drop targets on both slots
 - **Acceptance criteria:**
-  - [ ] Single and double drops fill the right slots. A `.txt` file is rejected with a toast.
-  - [ ] Dropping onto a details preview confirms first, then replaces the image
+  - [ ] Dropping one image on a slot fills it, with the hover highlight, as **Choose…** would
+  - [ ] A `.txt` file, two files or a non-local file is rejected with a toast
   - [ ] Formats outside S13's list are rejected with a clear message
-- **Estimate:** S · 2–4 d
+- **Estimate:** S · 1–2 d
 
 ### S07 — GNOME Settings integration
 - **Kind:** feature · **Milestone:** M3 · **Status:** specced · **Spec:** [07-gnome-settings-integration.md](specs/07-gnome-settings-integration.md)
@@ -245,7 +245,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** M · 4–7 d
 
 ## Estimate summary
-- **Total:** 33–59 person-days, of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
+- **Total:** 32–57 person-days (was 33–59 before S06 was narrowed), of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
 - **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S08 → S09 → S10 → S11 = 30.5–53 d. As a solo project this is almost the whole plan. S06 and S13 fit beside S07–S09.
 
 ## Not planned
@@ -264,3 +264,5 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - 2026-12-03: S03 done. Copies, on-disk layout and the wallpaper surviving deleted originals were checked by hand. Review fixes are recorded in spec 03.
 - 2026-12-03: S04 done. Restart, badge, delete and 50-pair scrolling were checked by hand. Review fixes and visual polish found by hand are recorded in spec 04. Naming and renaming stay in S05.
 - 2026-12-03: S05 done. Checked by hand. Changed by user decision: a 720×500 minimum window size replaces the narrow-window overlay. Review fixes are recorded in spec 05.
+
+- 2026-12-03: S06 narrowed to drag and drop onto the New Pair slots only (user decision). Estimate lowered from 2–4 to 1–2 days.
