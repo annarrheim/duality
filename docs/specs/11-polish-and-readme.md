@@ -112,7 +112,7 @@ Enter and Delete are ignored while a text field (the search entry or the rename 
 2. [x] **Search and accelerators**: tier: sonnet. Files: `window.ui`, `window.rs`, `src/ui/mod.rs`. Uses: Interfaces (Search, Accelerators). Done when build, clippy and test pass.
 3. [x] **Undo for Apply and Delete**: tier: sonnet. Files: `window.rs` (and `window.ui` if needed). Uses: Interfaces (Undo after Apply, Undo after Delete). Done when build, clippy and test pass.
 4. [x] **Window state schema**: tier: sonnet. Files: `data/io.github.annarrheim.Duality.gschema.xml` (new), `build.rs`, `src/ui/window.rs`, `Cargo.toml` (the deb asset). Uses: Interfaces (Window state). Done when build, clippy and test pass and `cargo run` restores the size.
-5. [ ] **Missing-image card**: tier: sonnet. Files: `pair_card.rs`, `pair-card.ui`, `window.rs`. Uses: Interfaces (Missing images). Done when build, clippy and test pass.
+5. [x] **Missing-image card**: tier: sonnet. Files: `pair_card.rs`, `pair-card.ui`, `window.rs`. Uses: Interfaces (Missing images). Done when build, clippy and test pass.
 6. [ ] **README and version 1.0.0**: tier: haiku. Files: `README.md`, `Cargo.toml`, the metainfo, `debian/changelog`. Uses: Scope (README sections), Interfaces (Version 1.0.0). Done when every README claim matches the code (no CLI, no import/export).
 7. [ ] **Real screenshots** (user): capture `docs/screenshots/library-light.png` and `new-pair-dark.png` from the running app, replacing the mockup PNGs. The HTML mockup sources stay in `docs/screenshots/src/`.
 8. [ ] **Tag `v1.0.0`** (orchestrator), after the step is done.

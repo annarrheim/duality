@@ -22,6 +22,10 @@ mod imp {
         #[template_child]
         pub thumbnail: TemplateChild<SplitThumbnail>,
         #[template_child]
+        pub thumb_stack: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub remove_button: TemplateChild<gtk::Button>,
+        #[template_child]
         pub badge: TemplateChild<gtk::Label>,
         #[template_child]
         pub name_label: TemplateChild<gtk::Label>,
@@ -47,7 +51,22 @@ mod imp {
         }
     }
 
-    impl ObjectImpl for PairCard {}
+    impl ObjectImpl for PairCard {
+        fn constructed(&self) {
+            self.parent_constructed();
+            let card = self.obj().downgrade();
+            self.remove_button.connect_clicked(move |_| {
+                let Some(card) = card.upgrade() else {
+                    return;
+                };
+                let id = card.imp().current_id.borrow().clone();
+                if let Some(id) = id {
+                    // Errors only if the card is outside a window; nothing to do then.
+                    let _ = card.activate_action("win.remove-pair", Some(&id.to_variant()));
+                }
+            });
+        }
+    }
     impl WidgetImpl for PairCard {}
     impl BoxImpl for PairCard {}
 }
@@ -89,17 +108,19 @@ impl PairCard {
         let pair = obj.pair();
         let bound = obj.clone();
         glib::spawn_future_local(async move {
-            // On error the thumbnail stays empty.
-            if let Ok((light, dark)) = cache.load(&pair).await {
-                let imp = card.imp();
-                let same = imp.current_object.borrow().as_ref() == Some(&bound) && {
-                    let now = bound.pair();
-                    now.manifest.light.file == pair.manifest.light.file
-                        && now.manifest.dark.file == pair.manifest.dark.file
-                };
-                if same {
-                    imp.thumbnail.set_textures(Some(&light), Some(&dark));
-                }
+            let result = cache.load(&pair).await;
+            let imp = card.imp();
+            let same = imp.current_object.borrow().as_ref() == Some(&bound) && {
+                let now = bound.pair();
+                now.manifest.light.file == pair.manifest.light.file
+                    && now.manifest.dark.file == pair.manifest.dark.file
+            };
+            if !same {
+                return;
+            }
+            match result {
+                Ok((light, dark)) => imp.thumbnail.set_textures(Some(&light), Some(&dark)),
+                Err(_) => imp.thumb_stack.set_visible_child_name("missing"),
             }
         });
     }
@@ -115,6 +136,7 @@ impl PairCard {
         imp.current_id.replace(None);
         imp.current_object.replace(None);
         imp.thumbnail.set_textures(None, None);
+        imp.thumb_stack.set_visible_child_name("thumbnail");
     }
 }
 

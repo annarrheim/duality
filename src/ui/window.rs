@@ -422,7 +422,21 @@ impl DualityWindow {
         let delete = gio::ActionEntry::builder("delete")
             .activate(|window: &Self, _, _| window.delete_selected())
             .build();
-        self.add_action_entries([new_pair, search, apply, delete]);
+        let remove_pair = gio::ActionEntry::builder("remove-pair")
+            .parameter_type(Some(glib::VariantTy::STRING))
+            .activate(|window: &Self, _, param| {
+                let Some(id) = param.and_then(glib::Variant::get::<String>) else {
+                    return;
+                };
+                let found = (0..window.imp().store.n_items())
+                    .filter_map(|i| window.imp().store.item(i).and_downcast::<PairObject>())
+                    .find(|item| item.id() == id);
+                if let Some(pair) = found {
+                    window.delete_pair_object(&pair);
+                }
+            })
+            .build();
+        self.add_action_entries([new_pair, search, apply, delete, remove_pair]);
     }
 
     /// Enter and Delete belong to a focused text field, so the actions are off meanwhile.
@@ -501,7 +515,15 @@ impl DualityWindow {
             }
         };
         let (light, dark) = current_wallpaper();
+        let pending_id = imp
+            .pending_delete
+            .borrow()
+            .as_ref()
+            .map(|pending| pending.object.id());
         for pair in pairs {
+            if pending_id.as_deref() == Some(pair.id()) {
+                continue;
+            }
             let applied = is_applied(&pair, light.as_deref(), dark.as_deref());
             imp.store.append(&PairObject::new(pair, applied));
         }
@@ -857,16 +879,23 @@ impl DualityWindow {
 
     /// Hides the selected pair and offers Undo; the files go once the toast expires.
     fn delete_selected(&self) {
-        let Some(pair) = self.selected_pair() else {
-            return;
-        };
+        if let Some(pair) = self.selected_pair() {
+            self.delete_pair_object(&pair);
+        }
+    }
+
+    /// Hides the given pair and offers Undo; the files go once the toast expires.
+    fn delete_pair_object(&self, pair: &PairObject) {
+        let pair = pair.clone();
         let imp = self.imp();
         // Only one pending delete at a time.
         self.finalize_delete();
         let Some(position) = imp.store.find(&pair) else {
             return;
         };
-        if let Some(selection) = imp.selection.get() {
+        if let Some(selection) = imp.selection.get()
+            && selection.selected() == position
+        {
             selection.set_selected(gtk::INVALID_LIST_POSITION);
         }
         imp.store.remove(position);
