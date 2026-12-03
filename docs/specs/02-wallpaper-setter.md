@@ -108,7 +108,7 @@ impl MemoryBackend {
    - `MemoryBackend::failing()` returns `Write`.
 
    Tests use `tempfile` for real files and never construct `GSettingsBackend`.
-2. [ ] **Toast overlay** — tier: haiku — files: `data/resources/ui/window.ui`, `src/ui/window.rs` — done when:
+2. [x] **Toast overlay** — tier: haiku — files: `data/resources/ui/window.ui`, `src/ui/window.rs` — done when:
    - an `AdwToastOverlay` with `id="toast_overlay"` wraps the `AdwToolbarView`'s content and is bound as a `#[template_child]`;
    - `DualityWindow` has `pub fn toast(&self, message: &str)`, which adds an `adw::Toast`;
    - build and clippy pass.

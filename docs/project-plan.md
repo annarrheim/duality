@@ -86,7 +86,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07 → S08 → S09.
 - **Estimate:** XS · 0.2–0.5 d
 
 ### S02 — Wallpaper setter
-- **Kind:** feature · **Milestone:** MVP · **Status:** specced · **Spec:** [02-wallpaper-setter.md](specs/02-wallpaper-setter.md)
+- **Kind:** feature · **Milestone:** MVP · **Status:** in-progress · **Spec:** [02-wallpaper-setter.md](specs/02-wallpaper-setter.md)
 - **Goal:** Pick a light and a dark image, click Apply, and the wallpaper follows the system style.
 - **Scope:**
   - In: `WallpaperBackend` trait, `GSettingsBackend` and `MemoryBackend`, two slots with file dialogs, Apply, toasts

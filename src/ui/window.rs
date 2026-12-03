@@ -1,5 +1,6 @@
 //! The main application window.
 
+use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 
 mod imp {
@@ -8,7 +9,10 @@ mod imp {
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/window.ui")]
-    pub struct DualityWindow {}
+    pub struct DualityWindow {
+        #[template_child]
+        pub toast_overlay: TemplateChild<adw::ToastOverlay>,
+    }
 
     #[glib::object_subclass]
     impl ObjectSubclass for DualityWindow {
@@ -42,5 +46,10 @@ glib::wrapper! {
 impl DualityWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
+    }
+
+    #[allow(dead_code)] // used from S02 T3
+    pub fn toast(&self, message: &str) {
+        self.imp().toast_overlay.add_toast(adw::Toast::new(message));
     }
 }

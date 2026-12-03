@@ -23,10 +23,14 @@
           </object>
         </child>
         <property name="content">
-          <object class="AdwStatusPage">
-            <property name="icon-name">preferences-desktop-wallpaper-symbolic</property>
-            <property name="title" translatable="yes">No wallpaper pairs yet</property>
-            <property name="description" translatable="yes">Pairs of light and dark wallpapers will appear here</property>
+          <object class="AdwToastOverlay" id="toast_overlay">
+            <property name="child">
+              <object class="AdwStatusPage">
+                <property name="icon-name">preferences-desktop-wallpaper-symbolic</property>
+                <property name="title" translatable="yes">No wallpaper pairs yet</property>
+                <property name="description" translatable="yes">Pairs of light and dark wallpapers will appear here</property>
+              </object>
+            </property>
           </object>
         </property>
       </object>
