@@ -40,7 +40,6 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget, gtk::Orientable;
 }
 
-#[allow(dead_code)] // used from S05 T5
 impl MiniDesktop {
     pub fn new() -> Self {
         glib::Object::new()

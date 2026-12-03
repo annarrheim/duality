@@ -39,48 +39,164 @@
                 <property name="sidebar-position">end</property>
                 <property name="show-sidebar">False</property>
                 <property name="sidebar">
-                  <object class="GtkBox">
-                    <property name="orientation">vertical</property>
-                    <property name="spacing">12</property>
+                  <object class="GtkScrolledWindow">
+                    <property name="hscrollbar-policy">never</property>
                     <style>
                       <class name="duality-pane"/>
                     </style>
-                    <property name="margin-top">24</property>
-                    <property name="margin-bottom">24</property>
-                    <property name="margin-start">12</property>
-                    <property name="margin-end">12</property>
-                    <child>
-                      <object class="GtkLabel" id="name_label">
-                        <property name="wrap">True</property>
-                        <property name="xalign">0.5</property>
-                        <property name="justify">center</property>
-                        <style>
-                          <class name="title-2"/>
-                        </style>
+                    <property name="child">
+                      <object class="GtkBox">
+                        <property name="orientation">vertical</property>
+                        <property name="spacing">12</property>
+                        <property name="margin-top">24</property>
+                        <property name="margin-bottom">24</property>
+                        <property name="margin-start">12</property>
+                        <property name="margin-end">12</property>
+                        <child>
+                          <object class="GtkBox">
+                            <property name="halign">center</property>
+                            <property name="spacing">6</property>
+                            <child>
+                              <object class="GtkEditableLabel" id="name_label">
+                                <style>
+                                  <class name="title-2"/>
+                                </style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="rename_button">
+                                <property name="icon-name">document-edit-symbolic</property>
+                                <property name="tooltip-text" translatable="yes">Rename</property>
+                                <property name="valign">center</property>
+                                <signal name="clicked" handler="on_rename_clicked" swapped="yes"/>
+                                <style>
+                                  <class name="flat"/>
+                                </style>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkLabel" id="subtitle_label">
+                            <property name="wrap">True</property>
+                            <property name="justify">center</property>
+                            <style>
+                              <class name="dim-label"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkBox">
+                            <property name="homogeneous">True</property>
+                            <property name="spacing">12</property>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">6</property>
+                                <child>
+                                  <object class="DualityMiniDesktop" id="light_preview"/>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="light_caption">
+                                    <property name="ellipsize">middle</property>
+                                    <style>
+                                      <class name="caption"/>
+                                      <class name="dim-label"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">6</property>
+                                <child>
+                                  <object class="DualityMiniDesktop" id="dark_preview"/>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="dark_caption">
+                                    <property name="ellipsize">middle</property>
+                                    <style>
+                                      <class name="caption"/>
+                                      <class name="dim-label"/>
+                                    </style>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwPreferencesGroup">
+                            <child>
+                              <object class="AdwSwitchRow" id="settings_row">
+                                <property name="title" translatable="yes">Show in GNOME Settings</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow" id="replace_light_row">
+                                <property name="title" translatable="yes">Replace light image…</property>
+                                <property name="activatable">True</property>
+                                <child type="suffix">
+                                  <object class="GtkImage">
+                                    <property name="icon-name">document-open-symbolic</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwActionRow" id="replace_dark_row">
+                                <property name="title" translatable="yes">Replace dark image…</property>
+                                <property name="activatable">True</property>
+                                <child type="suffix">
+                                  <object class="GtkImage">
+                                    <property name="icon-name">document-open-symbolic</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton" id="apply_button">
+                            <property name="halign">center</property>
+                            <signal name="clicked" handler="on_apply" swapped="yes"/>
+                            <property name="child">
+                              <object class="AdwButtonContent" id="apply_content">
+                                <property name="label" translatable="yes">Apply</property>
+                              </object>
+                            </property>
+                            <style>
+                              <class name="suggested-action"/>
+                              <class name="pill"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton">
+                            <property name="label" translatable="yes">Export</property>
+                            <property name="halign">center</property>
+                            <property name="sensitive">False</property>
+                            <property name="tooltip-text" translatable="yes">Coming soon</property>
+                            <style>
+                              <class name="pill"/>
+                            </style>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="GtkButton">
+                            <property name="label" translatable="yes">Delete</property>
+                            <property name="halign">center</property>
+                            <signal name="clicked" handler="on_delete" swapped="yes"/>
+                            <style>
+                              <class name="destructive-action"/>
+                              <class name="pill"/>
+                            </style>
+                          </object>
+                        </child>
                       </object>
-                    </child>
-                    <child>
-                      <object class="GtkButton" id="apply_button">
-                        <property name="label" translatable="yes">Apply</property>
-                        <property name="halign">center</property>
-                        <signal name="clicked" handler="on_apply" swapped="yes"/>
-                        <style>
-                          <class name="suggested-action"/>
-                          <class name="pill"/>
-                        </style>
-                      </object>
-                    </child>
-                    <child>
-                      <object class="GtkButton">
-                        <property name="label" translatable="yes">Delete</property>
-                        <property name="halign">center</property>
-                        <signal name="clicked" handler="on_delete" swapped="yes"/>
-                        <style>
-                          <class name="destructive-action"/>
-                          <class name="pill"/>
-                        </style>
-                      </object>
-                    </child>
+                    </property>
                   </object>
                 </property>
                 <property name="content">

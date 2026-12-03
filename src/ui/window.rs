@@ -9,6 +9,7 @@ use gtk::{gio, glib};
 use duality::core::library::Pair;
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
+use super::mini_desktop::MiniDesktop;
 use super::new_pair_dialog::NewPairDialog;
 use super::pair_card::PairCard;
 use super::pair_object::PairObject;
@@ -24,7 +25,7 @@ mod imp {
     use duality::core::library::Library;
     use duality::core::wallpaper::BACKGROUND_SCHEMA;
 
-    use super::{PairCard, PairObject, ThumbnailCache};
+    use super::{MiniDesktop, PairCard, PairObject, ThumbnailCache};
 
     #[derive(gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/window.ui")]
@@ -38,17 +39,35 @@ mod imp {
         #[template_child]
         pub split_view: TemplateChild<adw::OverlaySplitView>,
         #[template_child]
-        pub name_label: TemplateChild<gtk::Label>,
+        pub name_label: TemplateChild<gtk::EditableLabel>,
+        #[template_child]
+        pub subtitle_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub light_preview: TemplateChild<MiniDesktop>,
+        #[template_child]
+        pub dark_preview: TemplateChild<MiniDesktop>,
+        #[template_child]
+        pub light_caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub dark_caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub settings_row: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub replace_light_row: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub replace_dark_row: TemplateChild<adw::ActionRow>,
         #[template_child]
         pub apply_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub apply_content: TemplateChild<adw::ButtonContent>,
         pub selection: OnceCell<gtk::SingleSelection>,
         pub cache: ThumbnailCache,
         pub library: OnceCell<Library>,
         pub store: gio::ListStore,
         /// Kept alive so the `changed` signal keeps firing.
         pub background: RefCell<Option<gio::Settings>>,
-        /// Keeps the Apply button's sensitivity in sync with the selected pair.
-        pub apply_binding: RefCell<Option<glib::Binding>>,
+        /// Keeps the Apply button in sync with the selected pair's `applied` state.
+        pub apply_handler: RefCell<Option<(PairObject, glib::SignalHandlerId)>>,
     }
 
     impl Default for DualityWindow {
@@ -59,13 +78,22 @@ mod imp {
                 grid_view: TemplateChild::default(),
                 split_view: TemplateChild::default(),
                 name_label: TemplateChild::default(),
+                subtitle_label: TemplateChild::default(),
+                light_preview: TemplateChild::default(),
+                dark_preview: TemplateChild::default(),
+                light_caption: TemplateChild::default(),
+                dark_caption: TemplateChild::default(),
+                settings_row: TemplateChild::default(),
+                replace_light_row: TemplateChild::default(),
+                replace_dark_row: TemplateChild::default(),
                 apply_button: TemplateChild::default(),
+                apply_content: TemplateChild::default(),
                 selection: OnceCell::new(),
                 cache: ThumbnailCache::new(),
                 library: OnceCell::new(),
                 store: gio::ListStore::new::<super::PairObject>(),
                 background: RefCell::new(None),
-                apply_binding: RefCell::new(None),
+                apply_handler: RefCell::new(None),
             }
         }
     }
@@ -82,6 +110,11 @@ mod imp {
                 target.select_id(id);
             });
             dialog.present(Some(&*window));
+        }
+
+        #[template_callback]
+        fn on_rename_clicked(&self) {
+            self.name_label.start_editing();
         }
 
         #[template_callback]
@@ -102,6 +135,7 @@ mod imp {
         type ParentType = adw::ApplicationWindow;
 
         fn class_init(klass: &mut Self::Class) {
+            MiniDesktop::ensure_type();
             klass.bind_template();
             klass.bind_template_callbacks();
         }
@@ -211,6 +245,19 @@ fn is_applied(pair: &Pair, light: Option<&Path>, dark: Option<&Path>) -> bool {
         && dark == Some(pair.dark_path().as_path())
 }
 
+/// `"Added {date} \u{b7} 2 images \u{b7} {size}"`, leaving out the date if it can't be formatted.
+fn subtitle(pair: &Pair) -> String {
+    let date = glib::DateTime::from_unix_local(pair.manifest.created.as_second())
+        .and_then(|date| date.format("%e %b %Y"))
+        .map(|date| date.trim().to_owned())
+        .ok();
+    let size = glib::format_size(pair.disk_size().unwrap_or(0));
+    match date {
+        Some(date) => format!("Added {date} \u{b7} 2 images \u{b7} {size}"),
+        None => format!("2 images \u{b7} {size}"),
+    }
+}
+
 impl DualityWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
@@ -271,21 +318,72 @@ impl DualityWindow {
     fn update_pane(&self) {
         let imp = self.imp();
         let selected = self.selected_pair();
-        imp.name_label
-            .set_label(&selected.as_ref().map_or_default(PairObject::name));
         imp.split_view.set_show_sidebar(selected.is_some());
-        if let Some(binding) = imp.apply_binding.take() {
-            binding.unbind();
+        if let Some((object, handler)) = imp.apply_handler.take() {
+            object.disconnect(handler);
         }
-        if let Some(pair) = &selected {
-            // The selected pair is already the wallpaper, so there is nothing to apply.
-            let binding = pair
-                .bind_property("applied", &*imp.apply_button, "sensitive")
-                .invert_boolean()
-                .sync_create()
-                .build();
-            imp.apply_binding.replace(Some(binding));
+        imp.light_preview.set_texture(None);
+        imp.dark_preview.set_texture(None);
+        let Some(object) = selected else {
+            imp.name_label.set_text("");
+            imp.subtitle_label.set_label("");
+            imp.light_caption.set_label("");
+            imp.dark_caption.set_label("");
+            return;
+        };
+        let pair = object.pair();
+        imp.name_label.set_text(&object.name());
+        imp.subtitle_label.set_label(&subtitle(&pair));
+        imp.light_caption.set_label(&format!(
+            "Light \u{b7} {}",
+            pair.manifest.light.original_name
+        ));
+        imp.dark_caption
+            .set_label(&format!("Dark \u{b7} {}", pair.manifest.dark.original_name));
+        imp.settings_row.set_active(pair.manifest.show_in_settings);
+        self.update_apply_button(object.applied());
+        let window = self.downgrade();
+        let handler = object.connect_applied_notify(move |object| {
+            if let Some(window) = window.upgrade() {
+                window.update_apply_button(object.applied());
+            }
+        });
+        imp.apply_handler.replace(Some((object, handler)));
+        self.show_textures(&pair);
+    }
+
+    fn update_apply_button(&self, applied: bool) {
+        let imp = self.imp();
+        imp.apply_button.set_sensitive(!applied);
+        imp.apply_content
+            .set_label(if applied { "Applied" } else { "Apply" });
+        imp.apply_content.set_icon_name(if applied {
+            "object-select-symbolic"
+        } else {
+            ""
+        });
+    }
+
+    /// Shows the pair's previews, loading them first when they are not cached.
+    fn show_textures(&self, pair: &Pair) {
+        let imp = self.imp();
+        if let Some((light, dark)) = imp.cache.get(pair.id()) {
+            imp.light_preview.set_texture(Some(&light));
+            imp.dark_preview.set_texture(Some(&dark));
+            return;
         }
+        let window = self.clone();
+        let pair = pair.clone();
+        glib::spawn_future_local(async move {
+            let result = window.imp().cache.load(&pair).await;
+            let still_selected = window
+                .selected_pair()
+                .is_some_and(|selected| selected.id() == pair.id());
+            if let (true, Ok((light, dark))) = (still_selected, result) {
+                window.imp().light_preview.set_texture(Some(&light));
+                window.imp().dark_preview.set_texture(Some(&dark));
+            }
+        });
     }
 
     fn select_id(&self, id: &str) {
