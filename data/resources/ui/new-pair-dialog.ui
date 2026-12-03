@@ -5,6 +5,8 @@
   <template class="DualityNewPairDialog" parent="AdwDialog">
     <property name="title" translatable="yes">New Pair</property>
     <property name="child">
+      <object class="AdwToastOverlay" id="toast_overlay">
+        <property name="child">
       <object class="AdwToolbarView">
         <child type="top">
           <object class="AdwHeaderBar">
@@ -214,6 +216,8 @@
               </object>
             </child>
           </object>
+        </property>
+      </object>
         </property>
       </object>
     </property>

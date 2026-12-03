@@ -51,7 +51,7 @@ pub fn check(path: &Path) -> Result<ImageInfo, ImageError>;
 `check` runs these steps in order:
 1. Read `fs::metadata`; an error becomes `Io`.
 2. A size above `MAX_BYTES` is `FileTooBig`.
-3. Sniff the content type with `gio::File::for_path(path).query_info("standard::content-type", NONE, NONE)`. A query error becomes `Io`, with an `std::io::Error::other`.
+3. Sniff the content type from the bytes only: read the first 4096 bytes (an error becomes `Io`), then call `gio::content_type_guess(None::<&str>, &head)`. Then call `gio::content_type_get_mime_type`. The file name is never used, so a renamed file is judged by its content (changed 2026-12-04, review).
 4. A type that isn't `image/*` is `NotAnImage`.
 5. An `image/*` type that isn't accepted is `Unsupported`. `format` is the subtype after `image/`, in upper case, minus any `x-` prefix or `+suffix`.
 6. Read the dimensions with `gdk_pixbuf::Pixbuf::file_info`; `None` is `Unreadable`.
@@ -127,3 +127,7 @@ None.
 
 ## Changelog
 - 2026-12-04: tasks tiered and interfaces pinned. `is_supported` takes a content type, and `check(path)` does the whole validation. The single-file helper is `file_from_drop`. **Choose…** and replace now validate formats too, through the shared intake.
+- 2026-12-04, review fixes:
+  - `check` sniffs the content type from the first 4 KiB only. GIO's `standard::content-type` trusts a known extension, so an AVIF renamed `.png` passed.
+  - Intake errors raised while the New Pair dialog is open show in the dialog's own `AdwToastOverlay`. The window's overlay sits behind the dialog, so those toasts showed dimmed. Success toasts after the dialog closes still go to the window.
+  - Accepted as minor: a second file dropped or chosen on a slot while the first is still loading replaces the pending load, so a valid first image is dropped without a message.

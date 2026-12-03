@@ -1,9 +1,8 @@
 //! Image intake: validates that a file is usable as a wallpaper.
 
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-
-use gio::prelude::*;
 
 /// Largest accepted width or height, in pixels.
 pub const MAX_SIDE: i32 = 16_384;
@@ -85,16 +84,14 @@ pub fn check(path: &Path) -> Result<ImageInfo, ImageError> {
         return Err(ImageError::FileTooBig { name });
     }
 
-    let info = gio::File::for_path(path)
-        .query_info(
-            "standard::content-type",
-            gio::FileQueryInfoFlags::NONE,
-            gio::Cancellable::NONE,
-        )
-        .map_err(|e| io(std::io::Error::other(e.to_string())))?;
-    let content_type = info
-        .content_type()
-        .map_or_else(String::new, |c| c.to_string());
+    // Sniff the type from the bytes only: gio trusts a known file extension.
+    let mut head = Vec::with_capacity(4096);
+    fs::File::open(path)
+        .and_then(|file| file.take(4096).read_to_end(&mut head))
+        .map_err(io)?;
+    let (guessed, _uncertain) = gio::content_type_guess(None::<&str>, head.as_slice());
+    let content_type = gio::content_type_get_mime_type(&guessed)
+        .map_or_else(|| guessed.to_string(), |m| m.to_string());
 
     if !content_type.starts_with("image/") {
         return Err(ImageError::NotAnImage { name });
@@ -169,6 +166,37 @@ mod tests {
             Err(ImageError::Unsupported { format }) => assert_eq!(format, "AVIF"),
             other => panic!("unexpected: {other:?}"),
         }
+    }
+
+    const AVIF_HEAD: [u8; 28] = [
+        0x00, 0x00, 0x00, 0x1C, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66, 0x00, 0x00, 0x00,
+        0x00, 0x61, 0x76, 0x69, 0x66, 0x6D, 0x69, 0x66, 0x31, 0x6D, 0x69, 0x61, 0x66,
+    ];
+
+    #[test]
+    fn content_type_ignores_extension() {
+        let dir = tempfile::tempdir().unwrap();
+
+        let avif = dir.path().join("a.png");
+        let mut bytes = AVIF_HEAD.to_vec();
+        bytes.extend([0u8; 64]);
+        fs::write(&avif, bytes).unwrap();
+        match check(&avif) {
+            Err(ImageError::Unsupported { format }) => assert_eq!(format, "AVIF"),
+            other => panic!("unexpected: {other:?}"),
+        }
+
+        let text = dir.path().join("t.jpg");
+        fs::write(&text, "hello world\n").unwrap();
+        assert!(matches!(
+            check(&text),
+            Err(ImageError::NotAnImage { name }) if name == "t.jpg"
+        ));
+
+        let png = write_image(dir.path(), "x.png", "png", 8, 8);
+        let renamed = dir.path().join("x.jpg");
+        fs::rename(&png, &renamed).unwrap();
+        assert_eq!(check(&renamed).unwrap().content_type, "image/png");
     }
 
     #[test]

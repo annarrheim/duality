@@ -34,6 +34,8 @@ mod imp {
     #[template(resource = "/io/github/annarrheim/Duality/ui/new-pair-dialog.ui")]
     pub struct NewPairDialog {
         #[template_child]
+        pub toast_overlay: TemplateChild<adw::ToastOverlay>,
+        #[template_child]
         pub light_drop_area: TemplateChild<gtk::Overlay>,
         #[template_child]
         pub dark_drop_area: TemplateChild<gtk::Overlay>,
@@ -162,6 +164,11 @@ impl NewPairDialog {
         self.imp().window.get().and_then(glib::WeakRef::upgrade)
     }
 
+    /// Shows `message` inside the dialog, for errors raised while it is open.
+    fn toast(&self, message: &str) {
+        self.imp().toast_overlay.add_toast(adw::Toast::new(message));
+    }
+
     fn toast_parent(&self, message: &str) {
         if let Some(window) = self.parent_window() {
             window.toast(message);
@@ -181,7 +188,7 @@ impl NewPairDialog {
             };
             match dropped {
                 Ok(path) => this.load_preview(slot, path),
-                Err(err) => this.toast_parent(&err.to_string()),
+                Err(err) => this.toast(&err.to_string()),
             }
         });
     }
@@ -215,13 +222,13 @@ impl NewPairDialog {
                         let cancelled = err.matches(gtk::DialogError::Dismissed)
                             || err.matches(gtk::DialogError::Cancelled);
                         if !cancelled {
-                            this.toast_parent(&format!("Couldn't open file chooser: {err}"));
+                            this.toast(&format!("Couldn't open file chooser: {err}"));
                         }
                         return;
                     }
                 };
                 let Some(path) = file.path() else {
-                    this.toast_parent("Only local files are supported");
+                    this.toast("Only local files are supported");
                     return;
                 };
                 this.load_preview(slot, path);
@@ -260,12 +267,12 @@ impl NewPairDialog {
             if let Ok(Ok((texture, size))) = decoded {
                 this.set_slot(slot, path, &texture, size);
             } else if let Ok(Err(Some(message))) = decoded {
-                this.toast_parent(&message);
+                this.toast(&message);
             } else {
                 let name = path
                     .file_name()
                     .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                this.toast_parent(&format!("Couldn't open {name}"));
+                this.toast(&format!("Couldn't open {name}"));
             }
         });
     }
@@ -344,13 +351,13 @@ impl NewPairDialog {
             let id = match added {
                 Ok(Ok(id)) => id,
                 Ok(Err(err)) => {
-                    this.toast_parent(&err.to_string());
+                    this.toast(&err.to_string());
                     this.imp().adding.set(false);
                     this.update_add_sensitivity();
                     return;
                 }
                 Err(_) => {
-                    this.toast_parent("Adding the pair failed unexpectedly");
+                    this.toast("Adding the pair failed unexpectedly");
                     this.imp().adding.set(false);
                     this.update_add_sensitivity();
                     return;
