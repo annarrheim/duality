@@ -1,9 +1,12 @@
 //! The main application window.
 
+use std::path::{Path, PathBuf};
+
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 
+use duality::core::library::Pair;
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
 use super::new_pair_dialog::NewPairDialog;
@@ -12,13 +15,14 @@ use super::pair_object::PairObject;
 use super::thumbnail::ThumbnailCache;
 
 mod imp {
-    use std::cell::OnceCell;
+    use std::cell::{OnceCell, RefCell};
 
     use adw::prelude::*;
     use adw::subclass::prelude::*;
     use gtk::{gio, glib};
 
     use duality::core::library::Library;
+    use duality::core::wallpaper::BACKGROUND_SCHEMA;
 
     use super::{PairCard, PairObject, ThumbnailCache};
 
@@ -39,6 +43,8 @@ mod imp {
         pub cache: ThumbnailCache,
         pub library: OnceCell<Library>,
         pub store: gio::ListStore,
+        /// Kept alive so the `changed` signal keeps firing.
+        pub background: RefCell<Option<gio::Settings>>,
     }
 
     impl Default for DualityWindow {
@@ -53,6 +59,7 @@ mod imp {
                 cache: ThumbnailCache::new(),
                 library: OnceCell::new(),
                 store: gio::ListStore::new::<super::PairObject>(),
+                background: RefCell::new(None),
             }
         }
     }
@@ -141,6 +148,21 @@ mod imp {
             self.grid_view.set_model(Some(&selection));
             let _ = self.selection.set(selection);
             self.grid_view.set_factory(Some(&factory));
+            // gio::Settings::new aborts when the schema is missing, so check first.
+            let schema = gio::SettingsSchemaSource::default()
+                .and_then(|source| source.lookup(BACKGROUND_SCHEMA, true));
+            if schema.is_some() {
+                let background = gio::Settings::new(BACKGROUND_SCHEMA);
+                background.connect_changed(
+                    None,
+                    glib::clone!(
+                        #[weak(rename_to = window)]
+                        obj,
+                        move |_, _| window.refresh_applied()
+                    ),
+                );
+                self.background.replace(Some(background));
+            }
             let root = glib::user_data_dir().join("duality");
             match Library::open(root) {
                 Ok(library) => {
@@ -164,6 +186,22 @@ glib::wrapper! {
             gtk::ConstraintTarget, gtk::Native, gtk::Root, gtk::ShortcutManager;
 }
 
+/// The (light, dark) wallpaper paths GNOME currently uses.
+/// Any error reading them means none is applied.
+fn current_wallpaper() -> (Option<PathBuf>, Option<PathBuf>) {
+    GSettingsBackend::new()
+        .and_then(|backend| backend.current())
+        .unwrap_or((None, None))
+}
+
+/// Whether both of the pair's images are the current wallpaper.
+fn is_applied(pair: &Pair, light: Option<&Path>, dark: Option<&Path>) -> bool {
+    light.is_some()
+        && dark.is_some()
+        && light == Some(pair.light_path().as_path())
+        && dark == Some(pair.dark_path().as_path())
+}
+
 impl DualityWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
@@ -184,18 +222,23 @@ impl DualityWindow {
                 return;
             }
         };
-        // Any error reading the current wallpaper means none is applied.
-        let (light, dark) = GSettingsBackend::new()
-            .and_then(|backend| backend.current())
-            .unwrap_or((None, None));
+        let (light, dark) = current_wallpaper();
         for pair in pairs {
-            let applied = light.is_some()
-                && dark.is_some()
-                && light.as_deref() == Some(pair.light_path().as_path())
-                && dark.as_deref() == Some(pair.dark_path().as_path());
+            let applied = is_applied(&pair, light.as_deref(), dark.as_deref());
             imp.store.append(&PairObject::new(pair, applied));
         }
         self.update_page();
+    }
+
+    /// Re-checks which pairs match the current wallpaper after an outside change.
+    fn refresh_applied(&self) {
+        let imp = self.imp();
+        let (light, dark) = current_wallpaper();
+        for i in 0..imp.store.n_items() {
+            if let Some(item) = imp.store.item(i).and_downcast::<PairObject>() {
+                item.set_applied(is_applied(&item.pair(), light.as_deref(), dark.as_deref()));
+            }
+        }
     }
 
     fn update_page(&self) {
