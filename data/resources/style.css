@@ -23,3 +23,24 @@ gridview.duality-grid {
 gridview.duality-grid > child {
   padding: 6px;
 }
+
+/* Mini desktop preview */
+.mini-desktop {
+  border-radius: 8px;
+}
+
+.mini-topbar {
+  background-color: alpha(black, 0.5);
+}
+
+.mini-dock {
+  background-color: alpha(white, 0.35);
+  border-radius: 4px;
+}
+
+.mini-window {
+  background-color: var(--window-bg-color);
+  opacity: 0.9;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px alpha(black, 0.4);
+}
