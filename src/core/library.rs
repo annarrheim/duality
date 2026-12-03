@@ -198,6 +198,22 @@ fn io_err(path: &Path) -> impl FnOnce(std::io::Error) -> LibraryError + '_ {
     }
 }
 
+/// Creates `path` fresh (never through an existing file or symlink) and writes `content`.
+fn write_fresh(path: &Path, content: &str) -> Result<()> {
+    use std::io::Write;
+    match fs::remove_file(path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(io_err(path)(e)),
+    }
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(io_err(path))?;
+    file.write_all(content.as_bytes()).map_err(io_err(path))
+}
+
 fn stored_name(src: &Path, base: &str) -> String {
     match src.extension() {
         Some(ext) if !ext.is_empty() => format!("{base}.{}", ext.to_string_lossy().to_lowercase()),
@@ -495,6 +511,7 @@ impl Library {
         };
         fs::create_dir_all(dir).map_err(io_err(dir))?;
         let mut report = SyncReport::default();
+        let mut first_error = None;
         let mut desired = std::collections::HashSet::new();
         for pair in self.list()? {
             if !pair.manifest.show_in_settings {
@@ -505,14 +522,15 @@ impl Library {
             let target = dir.join(&name);
             if fs::read_to_string(&target).ok().as_deref() != Some(content.as_str()) {
                 let tmp = dir.join(format!("{name}.tmp"));
-                let result = fs::write(&tmp, &content)
-                    .map_err(io_err(&tmp))
-                    .and_then(|()| fs::rename(&tmp, &target).map_err(io_err(&target)));
-                if let Err(e) = result {
-                    let _ = fs::remove_file(&tmp);
-                    return Err(e);
+                match write_fresh(&tmp, &content)
+                    .and_then(|()| fs::rename(&tmp, &target).map_err(io_err(&target)))
+                {
+                    Ok(()) => report.written += 1,
+                    Err(e) => {
+                        let _ = fs::remove_file(&tmp);
+                        first_error.get_or_insert(e);
+                    }
                 }
-                report.written += 1;
             }
             desired.insert(name);
         }
@@ -523,12 +541,22 @@ impl Library {
                 && (name.ends_with(".xml") || name.ends_with(".xml.tmp"))
                 && !desired.contains(&name)
             {
+                let Ok(file_type) = entry.file_type() else {
+                    continue;
+                };
+                if !(file_type.is_file() || file_type.is_symlink()) {
+                    continue;
+                }
                 let path = entry.path();
-                fs::remove_file(&path).map_err(io_err(&path))?;
-                report.removed += 1;
+                match fs::remove_file(&path) {
+                    Ok(()) => report.removed += 1,
+                    Err(e) => {
+                        first_error.get_or_insert(io_err(&path)(e));
+                    }
+                }
             }
         }
-        Ok(report)
+        first_error.map_or(Ok(report), Err)
     }
 
     /// Sets a pair as the current wallpaper (light and dark).
@@ -1063,5 +1091,31 @@ mod tests {
             fs::read_to_string(props.join("duality-notes.txt")).unwrap(),
             "keep2"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sync_does_not_write_through_tmp_symlink() {
+        let (td, lib, props) = synced();
+        let a = pair_in(&td, &lib);
+        fs::create_dir_all(&props).unwrap();
+        let outside = td.path().join("outside.txt");
+        fs::write(&outside, "precious").unwrap();
+        let name = gnome_props::file_name(a.id());
+        std::os::unix::fs::symlink(&outside, props.join(format!("{name}.tmp"))).unwrap();
+        lib.sync_gnome_properties().unwrap();
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "precious");
+        assert!(props.join(&name).is_file());
+    }
+
+    #[test]
+    fn sync_leaves_directories_alone() {
+        let (td, lib, props) = synced();
+        pair_in(&td, &lib);
+        fs::create_dir_all(props.join("duality-dir.xml")).unwrap();
+        fs::write(props.join("duality-orphan.xml"), "old").unwrap();
+        lib.sync_gnome_properties().unwrap();
+        assert!(props.join("duality-dir.xml").is_dir());
+        assert!(!props.join("duality-orphan.xml").exists());
     }
 }

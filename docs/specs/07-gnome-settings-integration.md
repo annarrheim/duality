@@ -100,3 +100,10 @@ How `sync_gnome_properties` works:
 
 ## Changelog
 - 2026-12-04: tasks tiered (2 sonnet), interfaces pinned, and the sync design decided.
+- 2026-12-04: review fixes:
+  - a failed delete still syncs;
+  - a failed hide after a successful add counts as added, with a warning toast;
+  - sync never writes through a symlinked `.tmp` (it uses `create_new`);
+  - folders named `duality-*.xml` are skipped;
+  - sync keeps going after an error and returns the first one;
+  - characters XML 1.0 forbids are dropped from text.

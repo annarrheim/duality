@@ -11,7 +11,7 @@ pub fn file_name(id: &str) -> String {
     format!("{PREFIX}{id}.xml")
 }
 
-/// Escapes the five XML special characters.
+/// Escapes the five XML special characters and drops characters XML 1.0 forbids.
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -21,7 +21,13 @@ fn escape(text: &str) -> String {
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&apos;"),
-            _ => out.push(c),
+            '\t'
+            | '\n'
+            | '\r'
+            | '\u{20}'..='\u{D7FF}'
+            | '\u{E000}'..='\u{FFFD}'
+            | '\u{10000}'..='\u{10FFFF}' => out.push(c),
+            _ => {} // not allowed in XML 1.0
         }
     }
     out
@@ -53,6 +59,12 @@ pub fn render(name: &str, light: &Path, dark: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn render_drops_forbidden_xml_chars() {
+        let xml = render("a\u{1}b\u{FFFE}c", Path::new("/l"), Path::new("/d"));
+        assert!(xml.contains("<name>abc</name>"));
+    }
 
     #[test]
     fn file_name_has_prefix_and_extension() {

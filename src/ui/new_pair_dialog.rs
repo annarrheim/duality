@@ -344,14 +344,19 @@ impl NewPairDialog {
                 );
                 let pair = library.add(&name, &light, &dark)?;
                 let id = pair.id().to_owned();
-                if !show {
-                    library.set_show_in_settings(&id, false)?;
-                }
-                Ok::<_, duality::core::library::LibraryError>(id)
+                let hide_error = if show {
+                    None
+                } else {
+                    library
+                        .set_show_in_settings(&id, false)
+                        .err()
+                        .map(|e| e.to_string())
+                };
+                Ok::<_, duality::core::library::LibraryError>((id, hide_error))
             })
             .await;
-            let id = match added {
-                Ok(Ok(id)) => id,
+            let (id, hide_error) = match added {
+                Ok(Ok(added)) => added,
                 Ok(Err(err)) => {
                     this.toast(&err.to_string());
                     this.imp().adding.set(false);
@@ -368,6 +373,11 @@ impl NewPairDialog {
             // The pair is in the library now: always report it and close.
             this.emit_by_name::<()>("pair-added", &[&id]);
             this.close();
+            if let Some(err) = &hide_error {
+                this.toast_parent(&format!(
+                    "Added, but couldn't hide it from GNOME Settings: {err}"
+                ));
+            }
             if apply {
                 let applied = Library::open(root).and_then(|library| {
                     let library = library.with_gnome_properties(
@@ -377,10 +387,11 @@ impl NewPairDialog {
                     library.apply(&id, &backend)
                 });
                 match applied {
-                    Ok(()) => this.toast_parent("Wallpaper applied"),
+                    Ok(()) if hide_error.is_none() => this.toast_parent("Wallpaper applied"),
+                    Ok(()) => {}
                     Err(err) => this.toast_parent(&err.to_string()),
                 }
-            } else {
+            } else if hide_error.is_none() {
                 this.toast_parent(&format!("\"{toast_name}\" added"));
             }
         });

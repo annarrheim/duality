@@ -685,6 +685,8 @@ impl DualityWindow {
         let id = pair.id();
         if let Err(err) = library.remove(&id) {
             self.toast(&err.to_string());
+            // A partial remove may have changed what shows in Settings.
+            self.sync_settings();
             return;
         }
         if let Some(selection) = imp.selection.get() {
