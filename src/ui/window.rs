@@ -86,6 +86,8 @@ mod imp {
         pub new_pair_dialog: RefCell<glib::WeakRef<NewPairDialog>>,
         /// The delete waiting for its Undo toast to expire.
         pub pending_delete: RefCell<Option<super::PendingDelete>>,
+        /// Remembered window state; `None` when the schema isn't installed.
+        pub state: OnceCell<gio::Settings>,
     }
 
     impl Default for DualityWindow {
@@ -129,6 +131,7 @@ mod imp {
                 replacing: RefCell::new(HashSet::new()),
                 new_pair_dialog: RefCell::new(glib::WeakRef::new()),
                 pending_delete: RefCell::new(None),
+                state: OnceCell::new(),
             }
         }
     }
@@ -214,11 +217,20 @@ mod imp {
             selection.connect_selected_item_notify(move |_| {
                 if let Some(window) = window.upgrade() {
                     window.update_pane();
+                    window.save_selected_pair();
                 }
             });
+            if let Some(state) = super::state_settings() {
+                obj.set_default_size(state.int("window-width"), state.int("window-height"));
+                if state.boolean("is-maximized") {
+                    obj.maximize();
+                }
+                let _ = self.state.set(state);
+            }
             obj.setup_search();
             obj.setup_actions();
             obj.connect_close_request(|window| {
+                window.save_window_state();
                 window.finalize_delete();
                 glib::Propagation::Proceed
             });
@@ -280,6 +292,11 @@ mod imp {
                 Ok(library) => {
                     let _ = self.library.set(library);
                     obj.reload();
+                    if let Some(id) = self.state.get().map(|s| s.string("selected-pair"))
+                        && !id.is_empty()
+                    {
+                        obj.select_id(&id);
+                    }
                     obj.sync_settings();
                 }
                 Err(err) => obj.toast(&err.to_string()),
@@ -308,6 +325,25 @@ glib::wrapper! {
 
 /// The (light, dark) wallpaper paths GNOME currently uses.
 /// Any error reading them means none is applied.
+const STATE_SCHEMA: &str = "io.github.annarrheim.Duality";
+
+fn state_settings() -> Option<gio::Settings> {
+    let mut schema =
+        gio::SettingsSchemaSource::default().and_then(|source| source.lookup(STATE_SCHEMA, true));
+    #[cfg(debug_assertions)]
+    if schema.is_none() {
+        schema = gio::SettingsSchemaSource::from_directory(
+            env!("DUALITY_SCHEMA_DIR"),
+            gio::SettingsSchemaSource::default().as_ref(),
+            false,
+        )
+        .ok()
+        .and_then(|source| source.lookup(STATE_SCHEMA, false));
+    }
+    // gio::Settings::new aborts when the schema is missing, so build from the looked-up schema.
+    schema.map(|schema| gio::Settings::new_full(&schema, None::<&gio::SettingsBackend>, None))
+}
+
 fn open_library() -> Result<Library, duality::core::library::LibraryError> {
     Library::open(glib::user_data_dir().join("duality")).map(|library| {
         library.with_gnome_properties(glib::user_data_dir().join("gnome-background-properties"))
@@ -739,6 +775,26 @@ impl DualityWindow {
         });
     }
 
+    fn save_window_state(&self) {
+        let Some(state) = self.imp().state.get() else {
+            return;
+        };
+        let maximized = self.is_maximized();
+        let _ = state.set_boolean("is-maximized", maximized);
+        if !maximized {
+            let (width, height) = self.default_size();
+            let _ = state.set_int("window-width", width);
+            let _ = state.set_int("window-height", height);
+        }
+    }
+
+    fn save_selected_pair(&self) {
+        if let Some(state) = self.imp().state.get() {
+            let id = self.selected_pair().map(|pair| pair.id());
+            let _ = state.set_string("selected-pair", id.as_deref().unwrap_or(""));
+        }
+    }
+
     fn select_id(&self, id: &str) {
         let imp = self.imp();
         let Some(selection) = imp.selection.get() else {
@@ -899,5 +955,24 @@ impl DualityWindow {
 
     pub fn toast(&self, message: &str) {
         self.imp().toast_overlay.add_toast(adw::Toast::new(message));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schema_is_found_in_the_build_dir() {
+        let source =
+            gio::SettingsSchemaSource::from_directory(env!("DUALITY_SCHEMA_DIR"), None, false)
+                .expect("compiled schema dir");
+        let schema = source.lookup(STATE_SCHEMA, false).expect("schema");
+        let settings =
+            gio::Settings::new_full(&schema, Some(&gio::memory_settings_backend_new()), None);
+        assert_eq!(settings.int("window-width"), 960);
+        assert_eq!(settings.int("window-height"), 640);
+        assert!(!settings.boolean("is-maximized"));
+        assert_eq!(settings.string("selected-pair"), "");
     }
 }

@@ -51,6 +51,7 @@ assets = [
   ["target/release/duality", "usr/bin/", "755"],
   ["data/io.github.annarrheim.Duality.desktop", "usr/share/applications/", "644"],
   ["data/io.github.annarrheim.Duality.metainfo.xml", "usr/share/metainfo/", "644"],
+  ["data/io.github.annarrheim.Duality.gschema.xml", "usr/share/glib-2.0/schemas/", "644"],
   ["data/icons/hicolor/scalable/apps/*", "usr/share/icons/hicolor/scalable/apps/", "644"],
   ["data/icons/hicolor/symbolic/apps/*", "usr/share/icons/hicolor/symbolic/apps/", "644"],
 ]
