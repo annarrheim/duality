@@ -4,3 +4,9 @@
 .duality-pane {
   background-color: var(--window-bg-color);
 }
+
+/* No separator line between the gallery and the side pane. */
+.duality-split > .sidebar-pane {
+  box-shadow: none;
+  border: none;
+}
