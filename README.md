@@ -208,6 +208,15 @@ cargo test
 
 Tests never touch your real session: they use an in-memory GSettings backend and temporary folders.
 
+### Releasing
+
+1. Bump the version in `Cargo.toml`, the metainfo `<releases>` and `debian/changelog`, then commit.
+2. Tag the commit: `git tag -a v<version> -m "Duality <version>"`.
+3. Run `./scripts/release.sh` (or `./scripts/release.sh --sign` to sign `SHA256SUMS` with your GPG key). It refuses a dirty tree or an untagged `HEAD`, runs the checks, builds the `.deb` and writes `target/release-artifacts/duality-<version>.zip` and its `.sha256`.
+4. Push and upload: `git push origin main v<version>`, then attach both files to the GitHub release (for example with `gh release create`).
+
+The zip contains the `.deb`, `README.md`, `LICENSE` and `SHA256SUMS`. To verify a download, run `sha256sum -c duality-<version>.zip.sha256`, then unzip and run `sha256sum -c SHA256SUMS`. For a signed release, also run `gpg --verify SHA256SUMS.asc SHA256SUMS`.
+
 ## License
 
 Duality is free software, released under the [GNU General Public License v3.0 or later](LICENSE).
