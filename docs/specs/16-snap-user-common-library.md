@@ -1,6 +1,6 @@
 # S16 — Snap library in SNAP_USER_COMMON: spec
 
-_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s16--snap-library-in-snap_user_common) · Status: specced_
+_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s16--snap-library-in-snap_user_common) · Status: in-progress_
 
 ## Summary
 Follow the Snap Store review of S15 ([forum](https://forum.snapcraft.io/t/personal-files-and-d-bus-request-for-duality/54794)). Inside the snap, the pair library moves from the real `~/.local/share/duality` to `$SNAP_USER_COMMON` (`~/snap/duality/common`), and the `wallpaper-library` `personal-files` plug is dropped. The `gnome-background-properties` plug stays, because only XML files in that folder put a pair in Settings › Appearance, and the Wallpaper portal can set only one image, not a light/dark pair. The `.deb` is unchanged.
@@ -88,7 +88,7 @@ impl LibraryError {
 ## Tasks
 1. [ ] **Library root and alert scope** — tier: sonnet — files: `src/ui/paths.rs`, `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces, Errors — done when the four new tests pass and all four cargo checks pass.
 2. [ ] **Drop the plug, rebuild** — tier: haiku — files: `snap/snapcraft.yaml` — uses: AC2 — done when `snapcraft clean && scripts/build-snap.sh` succeeds and `snap-review` lists only the `gnome-background-properties` and `dbus-duality` declaration errors.
-3. [ ] **README** — tier: haiku — files: `README.md` — uses: Design decisions, Errors (removal, `.deb` + snap) — done when AC5's content is there and no snap text still mentions `wallpaper-library` or a shared library. Use no concrete versions.
+3. [x] **README** — tier: haiku — files: `README.md` — uses: Design decisions, Errors (removal, `.deb` + snap) — done when AC5's content is there and no snap text still mentions `wallpaper-library` or a shared library. Use no concrete versions.
 4. [ ] **Manual checks** — tier: manual (user) — done when AC1, AC3 and AC4 are checked. Install with `sudo snap install --dangerous`, which keeps the existing connections; disconnect `wallpaper-library` first if it's still listed.
 5. [ ] **Store** — tier: manual (user) — done when the forum reply is posted and the new build is uploaded with `--release=edge`.
 

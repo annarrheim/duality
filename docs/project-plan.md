@@ -279,7 +279,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** S · 2–4 d
 
 ### S16 — Snap library in SNAP_USER_COMMON
-- **Kind:** release · **Milestone:** M5 · **Status:** specced · **Spec:** [16-snap-user-common-library.md](specs/16-snap-user-common-library.md)
+- **Kind:** release · **Milestone:** M5 · **Status:** in-progress · **Spec:** [16-snap-user-common-library.md](specs/16-snap-user-common-library.md)
 - **Goal:** Follow the store review: inside the snap, keep the library in `$SNAP_USER_COMMON` and drop the `wallpaper-library` plug.
 - **Scope:**
   - In: `paths::library_root()` in a snap, narrowing the alert to the Settings folder, `snapcraft.yaml`, the README, a new upload and the forum reply

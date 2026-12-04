@@ -55,6 +55,8 @@ Duality copies your images, so the pair keeps working if the originals move or a
 
 Writes are atomic: a pair is built in a temporary folder and renamed into place.
 
+This is the layout for the `.deb` package and source builds. The snap keeps the same layout under `~/snap/duality/common/pairs/`.
+
 ### Manifest
 
 Each pair has a `manifest.json`:
@@ -114,13 +116,12 @@ Window state (size, maximized, selected pair) is stored in the `io.github.annarr
 
 ```sh
 sudo snap install duality
-sudo snap connect duality:wallpaper-library
 sudo snap connect duality:gnome-background-properties
 ```
 
-The two `snap connect` commands are needed until the Snap Store approves automatic connection. Without them, Duality shows these commands when it starts.
+The `snap connect` command is needed until the Snap Store approves automatic connection. Without it, pairs still apply, but they can't be listed in Settings › Appearance. Duality shows this command when it first tries to list one.
 
-The snap uses the same folders as the `.deb` package (`~/.local/share/duality` and `~/.local/share/gnome-background-properties/duality-*.xml`), so both share one library. If you install both, two "Duality" entries appear in the app grid. The snap ignores a custom `XDG_DATA_HOME` and always uses `~/.local/share`.
+The snap keeps its library in `~/snap/duality/common/pairs/`, not in `~/.local/share/duality`, so the snap and the `.deb` package have separate libraries. Both write their Settings entries to `~/.local/share/gnome-background-properties/duality-<id>.xml`. If you install both, two "Duality" entries appear in the app grid.
 
 ### From a `.deb` package
 
@@ -161,7 +162,7 @@ Log out and back in so the `lxd` group takes effect, then build:
 ./scripts/build-snap.sh
 ```
 
-The snap is written to `target/snap/duality_<version>_amd64.snap`. To install a local build, run the two connect commands from [From the Snap Store](#from-the-snap-store) after it:
+The snap is written to `target/snap/duality_<version>_amd64.snap`. To install a local build, run the connect command from [From the Snap Store](#from-the-snap-store) after it:
 
 ```sh
 sudo snap install --dangerous ./target/snap/duality_*_amd64.snap
@@ -187,15 +188,24 @@ rm -rf ~/.local/share/duality ~/.local/share/gnome-background-properties/duality
 
 The `rm` step can run at any time. `gsettings reset-recursively` only works while the package is installed.
 
-For the snap, `sudo snap remove --purge duality` doesn't remove your pairs or the GNOME Settings files. Remove them with the same `rm` command, and clear the window state in dconf:
+For the snap, the library is in `~/snap/duality/common`. Delete your pairs in Duality first, which also removes their GNOME Settings entries. Then run:
 
 ```sh
 sudo snap remove --purge duality
 dconf reset -f /io/github/annarrheim/Duality/
-rm -rf ~/.local/share/duality ~/.local/share/gnome-background-properties/duality-*.xml
 ```
 
-Your current wallpaper keeps pointing at the copied images in `~/.local/share/duality` until you choose another wallpaper.
+`--purge` deletes `~/snap/duality`, including all pairs. The snap doesn't touch the `.deb`'s data.
+
+If you removed the snap without deleting the pairs first, delete the leftover Settings entries with:
+
+```sh
+rm -f ~/.local/share/gnome-background-properties/duality-*.xml
+```
+
+This glob also removes the entries of `.deb` pairs. If the `.deb` is installed too, delete its pairs in Duality instead.
+
+Removing the snap's data makes the applied wallpaper fall back to GNOME's default.
 
 ## Supported image formats
 
@@ -217,7 +227,8 @@ Files are checked by their content, not their extension. Limits: 16384 px per si
 
 | Path | Contents |
 |---|---|
-| `~/.local/share/duality/pairs/<id>/` | Copied images and `manifest.json` for each pair |
+| `~/.local/share/duality/pairs/<id>/` | Copied images and `manifest.json` for each pair (`.deb` and source builds) |
+| `~/snap/duality/common/pairs/<id>/` | Copied images and `manifest.json` for each pair (snap only) |
 | `~/.local/share/gnome-background-properties/duality-<id>.xml` | Settings › Appearance entry for each pair that shows in GNOME Settings |
 | GSettings `io.github.annarrheim.Duality` | Window size, maximized state, selected pair |
 | GSettings `org.gnome.desktop.background` | `picture-uri` and `picture-uri-dark`, set when you apply a pair |
