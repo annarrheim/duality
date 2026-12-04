@@ -267,6 +267,7 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 - 2026-12-04 (user): snapcraft 9.2.2 and LXD 6.10.2 are installed, and the user is in the `lxd` group. The user is logged in to the store, and the name `duality` is registered (public, 2026-12-04T10:21:41Z), so the snap name stays `duality`. Task 8 still needs the upload to `edge` and the forum request.
 - 2026-12-04 (T4, `verify` keys resolved by the first build): `command: bin/duality` (the rust plugin runs `cargo install --locked --root $CRAFT_PART_INSTALL`). The schema lands in `usr/share/glib-2.0/schemas`, and the extension's launcher puts `$SNAP/usr/share` on `XDG_DATA_DIRS` and compiles schemas from there, so no `environment:` is needed. `rust-channel` isn't needed, because `rust-toolchain.toml` selects stable (1.100.1). `--output` takes a directory. No `build-packages` were needed. The `.snap` is 528 KiB.
 - 2026-12-04: building in LXD needed `ufw` to allow `lxdbr0` (in, route in, route out) on the dev machine. Docker's rules didn't block it.
+- 2026-12-04 (T8): revision 1 (1.0.1, amd64) was uploaded with `--release=edge` and is held for manual review because of the three declaration flags: https://dashboard.snapcraft.io/snaps/duality/revisions/1/. The forum request is still to be filed.
 - 2026-12-04: `gnome-core26` (revision 40) was checked on this machine: GTK `libgtk-4.so.1.2400.0`, and libadwaita's exported symbols are identical to the host's `1.10.0-0ubuntu2`. So core26 meets the crate features.
 
 ## Changelog
