@@ -346,7 +346,7 @@ fn state_settings() -> Option<gio::Settings> {
     #[cfg(debug_assertions)]
     let schema = schema.or_else(|| {
         gio::SettingsSchemaSource::from_directory(
-            env!("DUALITY_SCHEMA_DIR"),
+            env!("OUT_DIR"),
             gio::SettingsSchemaSource::default().as_ref(),
             false,
         )
@@ -1003,9 +1003,8 @@ mod tests {
 
     #[test]
     fn schema_is_found_in_the_build_dir() {
-        let source =
-            gio::SettingsSchemaSource::from_directory(env!("DUALITY_SCHEMA_DIR"), None, false)
-                .expect("compiled schema dir");
+        let source = gio::SettingsSchemaSource::from_directory(env!("OUT_DIR"), None, false)
+            .expect("compiled schema dir");
         let schema = source.lookup(STATE_SCHEMA, false).expect("schema");
         let settings =
             gio::Settings::new_full(&schema, Some(&gio::memory_settings_backend_new()), None);

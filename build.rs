@@ -16,6 +16,5 @@ fn main() {
         .status()
         .expect("couldn't run glib-compile-schemas (install libglib2.0-bin)");
     assert!(status.success(), "glib-compile-schemas failed");
-    println!("cargo:rustc-env=DUALITY_SCHEMA_DIR={out_dir}");
     println!("cargo:rerun-if-changed=data/io.github.annarrheim.Duality.gschema.xml");
 }
