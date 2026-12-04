@@ -110,6 +110,18 @@ Window state (size, maximized, selected pair) is stored in the `io.github.annarr
 
 ## Installation
 
+### From the Snap Store
+
+```sh
+sudo snap install duality
+sudo snap connect duality:wallpaper-library
+sudo snap connect duality:gnome-background-properties
+```
+
+The two `snap connect` commands are needed until the Snap Store approves automatic connection. Without them, Duality shows these commands when it starts.
+
+The snap uses the same folders as the `.deb` package (`~/.local/share/duality` and `~/.local/share/gnome-background-properties/duality-*.xml`), so both share one library. If you install both, two "Duality" entries appear in the app grid. The snap ignores a custom `XDG_DATA_HOME` and always uses `~/.local/share`.
+
 ### From a `.deb` package
 
 Build tools needed once. Rust is installed with [rustup](https://rustup.rs); `rust-toolchain.toml` selects the stable channel.
@@ -132,6 +144,29 @@ Needs the same build packages and Rust as above.
 cargo run
 ```
 
+### Building the snap
+
+Needs snapcraft 9.2 or newer and LXD, which snapcraft uses to build in a container:
+
+```sh
+sudo snap install snapcraft --classic
+sudo snap install lxd
+sudo lxd init --auto
+sudo usermod -aG lxd $USER
+```
+
+Log out and back in so the `lxd` group takes effect, then build:
+
+```sh
+./scripts/build-snap.sh
+```
+
+The snap is written to `target/snap/duality_<version>_amd64.snap`. To install a local build, run the two connect commands from [From the Snap Store](#from-the-snap-store) after it:
+
+```sh
+sudo snap install --dangerous ./target/snap/duality_*_amd64.snap
+```
+
 ## Usage
 
 1. **Create a pair.** Click the **+** button (New Pair) or press Ctrl+N. Enter a name, then choose a light and a dark image with **Choose…** or drag them from Files onto the slots. Click **Add to Library**.
@@ -151,6 +186,14 @@ rm -rf ~/.local/share/duality ~/.local/share/gnome-background-properties/duality
 ```
 
 The `rm` step can run at any time. `gsettings reset-recursively` only works while the package is installed.
+
+For the snap, `sudo snap remove --purge duality` doesn't remove your pairs or the GNOME Settings files. Remove them with the same `rm` command, and clear the window state in dconf:
+
+```sh
+sudo snap remove --purge duality
+dconf reset -f /io/github/annarrheim/Duality/
+rm -rf ~/.local/share/duality ~/.local/share/gnome-background-properties/duality-*.xml
+```
 
 Your current wallpaper keeps pointing at the copied images in `~/.local/share/duality` until you choose another wallpaper.
 
@@ -212,10 +255,12 @@ Tests never touch your real session: they use an in-memory GSettings backend and
 
 1. Bump the version in `Cargo.toml`, the metainfo `<releases>` and `debian/changelog`, then commit.
 2. Tag the commit: `git tag -a v<version> -m "Duality <version>"`.
-3. Run `./scripts/release.sh` (or `./scripts/release.sh --sign` to sign `SHA256SUMS` with your GPG key). It refuses a dirty tree or an untagged `HEAD`, runs the checks, builds the `.deb` and writes `target/release-artifacts/duality-<version>.zip` and its `.sha256`.
+3. Run `./scripts/release.sh` (or `./scripts/release.sh --sign` to sign `SHA256SUMS` with your GPG key). It refuses a dirty tree or an untagged `HEAD`, runs the checks, builds the `.deb` and the `.snap` and writes `target/release-artifacts/duality-<version>.zip` and its `.sha256`.
 4. Push and upload: `git push origin main v<version>`, then attach both files to the GitHub release (for example with `gh release create`).
 
-The zip contains the `.deb`, `README.md`, `LICENSE` and `SHA256SUMS`. To verify a download, run `sha256sum -c duality-<version>.zip.sha256`, then unzip and run `sha256sum -c SHA256SUMS`. For a signed release, also run `gpg --verify SHA256SUMS.asc SHA256SUMS`.
+The zip contains the `.deb`, the `.snap`, `README.md`, `LICENSE` and `SHA256SUMS`. To verify a download, run `sha256sum -c duality-<version>.zip.sha256`, then unzip and run `sha256sum -c SHA256SUMS`. For a signed release, also run `gpg --verify SHA256SUMS.asc SHA256SUMS`.
+
+To publish the snap to the Snap Store's edge channel, run `snapcraft upload --release=edge target/snap/duality_<version>_amd64.snap`.
 
 ## License
 
