@@ -19,6 +19,14 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.1" date="2026-12-04">
+      <description>
+        <ul>
+          <li>The package now lists the project homepage</li>
+          <li>Debug builds find the window-state schema after the source folder moves</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-04">
       <description>
         <ul>
