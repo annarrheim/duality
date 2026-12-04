@@ -38,7 +38,7 @@ Pipeline: brief → plan → spec → code. When the brief changes, update the p
 | Wallpaper options | None in v1: no fit mode, lock screen or image edits. Don't touch `picture-options`. |
 | Gallery order | Newest first |
 | New-pair defaults | "Apply after adding" on, "Show in GNOME Settings" on |
-| Packaging | `.deb` only, via cargo-deb. No Flatpak or Snap. |
+| Packaging | `.deb` via cargo-deb, and a strict snap via snapcraft (plan D9, S15). No Flatpak. |
 | CI | None for now; checks run locally |
 | Scope | GUI-only (plan D8): no CLI, no `.duality` archives, no Unsplash or other online sources. Don't add them back without a plan change. Image intake stays in one place (`core::images`). |
 

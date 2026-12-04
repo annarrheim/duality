@@ -11,11 +11,12 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | D1 | How do plan steps relate to the existing stages 00–11? | Step `Snn` **is** stage `nn`. Specs keep their existing names `docs/specs/NN-<slug>.md`. New steps take S12 and up. | Specs for every stage already exist and are linked from `AGENTS.md`. Renaming them would only add churn. New specs follow the same `NN-<slug>.md` naming. |
 | D2 | Where does step status live? | **This plan** is the source of truth for status and project-wide decisions. `docs/spec.md` was removed on 2026-12-03, and its content was folded into `AGENTS.md`, the brief and this plan. | One status table, not two |
 | D3 | Website/repository URL (brief §9) | `https://github.com/annarrheim/duality`, confirmed by the user on 2026-12-04 for S10. | It doesn't change the shape of the plan. It only blocks the release. |
-| D4 | Distribution beyond `.deb` (brief §9) | No: no PPA or Flathub in v1 | Already a project decision (`AGENTS.md`) and a brief non-goal |
+| D4 | Distribution beyond `.deb` (brief §9) | No: no PPA or Flathub in v1. **Snap part superseded by D9.** | Already a project decision (`AGENTS.md`) and a brief non-goal |
 | D5 | Supported GNOME range (brief §9) | Ubuntu 26.10 / GNOME 51 only. The README says "GNOME 51+". | This is the only environment that is tested |
 | D6 | Unsplash key model (brief §9) | Moot: Unsplash integration dropped (D8) | — |
 | D7 | Image-format risk (brief §8) | Add **S13**, a spike before S06 (proposed) | It decides which formats `core::images` accepts. Cheap to check, expensive to discover after release. |
 | D8 | Scope cut (user decision, 2026-12-04) | Drop the CLI (S08), `.duality` import/export (S09) and the Unsplash roadmap. Remove the Export button (S14). Duality is GUI-only. | Each would add code and attack surface (untrusted archives, network) for features the author doesn't need. A small app has fewer bugs. |
+| D9 | Snap distribution (user decision, 2026-12-04) | Add **S15**: a strict snap (`core26` + `gnome` extension, amd64) on the Snap Store and in the release zip, next to the `.deb`. `personal-files` plugs give write access to the real `~/.local/share/duality` and `gnome-background-properties`. Flatpak and PPA stay out. | Reaches users who install from App Center/the store and gets refreshes for free. Using the real-home folders keeps the Settings listing and one library shared with the `.deb`. |
 
 ## Milestones
 | Milestone | Outcome | Steps | Estimate |
@@ -25,6 +26,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | M2: usable app | Gallery, New Pair dialog and details pane, drag and drop onto the New Pair slots | S13, S04, S05, S06 | 10.5–18 d |
 | M3: platform citizen | Pairs listed in GNOME Settings | S07 (S08 dropped) | 2–3 d |
 | M4: shippable | Scope cut, `.deb`, polish and README | S14, S10, S11 (S09 dropped) | 6–11 d |
+| M5: Snap Store | Duality installs as a snap from the store | S15 | 2–4 d |
 
 ## Dependency graph
 ```mermaid
@@ -38,6 +40,7 @@ graph LR
   S07 --> S14
   S06 --> S14
   S14 --> S10 --> S11
+  S11 --> S15
 ```
 Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were dropped, D8.)
 
@@ -257,6 +260,23 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
   - [ ] A fresh Ubuntu 26.10 VM installs Duality using only the README (deferred, see spec 11)
 - **Estimate:** M · 4–7 d
 
+### S15 — Snap package
+- **Kind:** release · **Milestone:** M5 · **Status:** specced · **Spec:** [15-snap-package.md](specs/15-snap-package.md)
+- **Goal:** `scripts/build-snap.sh` produces a strictly confined snap that works like the `.deb`, and it is published to the Snap Store (edge first).
+- **Scope:**
+  - In: `snap/snapcraft.yaml` (`core26`, `gnome` extension, amd64), `personal-files` plugs for the real `~/.local/share/duality` and `gnome-background-properties`, finding the real home inside the snap, a `snap connect` hint when access is missing, the `.snap` in the release zip, README, store registration and the auto-connect request
+  - Out: arm64, `removable-media`, Flatpak, PPA, promoting to `stable` (waits on store review)
+- **Depends on:** S10, S11
+- **Brief refs:** §6 "Packaging"
+- **Deliverables:** `snap/snapcraft.yaml`, `scripts/build-snap.sh`, `src/ui/paths.rs`, an updated `scripts/release.sh` and README, a `.snap` on the `edge` channel
+- **Acceptance criteria:**
+  - [ ] The snap builds; `snapcraft` and `snap-review` show no errors
+  - [ ] Once installed and connected, it launches from the app grid with its icon, applies pairs from the real `~/.local/share/duality`, lists them in GNOME Settings and shares the library with the `.deb`
+  - [ ] Without the plugs connected, it shows the `snap connect` commands
+  - [ ] A refresh keeps the wallpaper. Removing the snap leaves the user's data.
+  - [ ] It is on the store's `edge` channel and the auto-connect request is filed
+- **Estimate:** S · 2–4 d
+
 ## Estimate summary
 - **Total:** 32–57 person-days (was 33–59 before S06 was narrowed), of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
 - **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S14 → S10 → S11. As a solo project this is almost the whole plan.
@@ -269,7 +289,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - Fit modes, lock screen and image editing: v1 non-goals
 - CI: none for now (project decision). Checks run locally in every step's acceptance criteria.
 - Translations: out of scope in S11
-- Flatpak, Snap and PPA distribution (D4)
+- Flatpak and PPA distribution (D4). Snap is planned as S15 (D9).
 
 ## Changelog
 - 2026-12-03: created from the brief dated 2026-12-03. Stages 00–11 mapped to S00–S11; spike S12 recorded as done; spike S13 added.
@@ -289,3 +309,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: S11 done; v1.0.0 tagged. Undo, search, shortcuts, window state, the missing-image card and the README were checked by hand. The fresh-VM install check is deferred. Review fixes and the replace-thumbnail bug fix are recorded in spec 11.
 - 2026-12-04: fix after S11: debug builds now find the window-state schema through `env!("OUT_DIR")` instead of a path cached by `build.rs`, which went stale when the repository folder was moved.
 - 2026-12-04: fix after S10: `Cargo.toml` gains `homepage` and `repository`, so the `.deb` control fields have a `Homepage`, which App Center shows as the developer website.
+- 2026-12-04: D9 (user decision): Snap distribution added as S15 (milestone M5) and specced. It supersedes the snap part of D4. AGENTS.md and the brief now allow a snap.

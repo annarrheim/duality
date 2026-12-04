@@ -20,7 +20,7 @@ Since GNOME 42, a desktop background can have a **light variant** and a **dark v
   - A command line and `.duality` import/export (dropped on 2026-12-04, plan D8)
   - Any background daemon or Shell extension
   - Other desktops (KDE, Xfce) and older GNOME (< 42)
-  - Flatpak/Snap packaging
+  - Flatpak packaging (Snap was added later as S15, plan D9)
 - **Constraints:**
   - Targets Ubuntu 26.10, GNOME Shell 51, GTK 4.24, libadwaita 1.10
   - Rust stable, `.deb` via cargo-deb
