@@ -18,7 +18,7 @@ Pick two images from disk, save them as a pair, and apply it. GNOME Shell then s
 - **Remembers** the window size, maximized state and selected pair.
 - Minimum window size of 720 × 500.
 
-![New Pair dialog in dark style](docs/screenshots/new-pair-dark.png)
+![New Pair dialog in dark style](docs/screenshots/new-pair-add.png)
 
 ### Keyboard shortcuts
 

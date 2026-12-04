@@ -114,15 +114,18 @@ Enter and Delete are ignored while a text field (the search entry or the rename 
 4. [x] **Window state schema**: tier: sonnet. Files: `data/io.github.annarrheim.Duality.gschema.xml` (new), `build.rs`, `src/ui/window.rs`, `Cargo.toml` (the deb asset). Uses: Interfaces (Window state). Done when build, clippy and test pass and `cargo run` restores the size.
 5. [x] **Missing-image card**: tier: sonnet. Files: `pair_card.rs`, `pair-card.ui`, `window.rs`. Uses: Interfaces (Missing images). Done when build, clippy and test pass.
 6. [x] **README and version 1.0.0**: tier: haiku. Files: `README.md`, `Cargo.toml`, the metainfo, `debian/changelog`. Uses: Scope (README sections), Interfaces (Version 1.0.0). Done when every README claim matches the code (no CLI, no import/export).
-7. [ ] **Real screenshots** (user): capture `docs/screenshots/library-light.png` and `new-pair-dark.png` from the running app, replacing the mockup PNGs. The HTML mockup sources stay in `docs/screenshots/src/`.
+7. [x] **Real screenshots** (user): capture `docs/screenshots/library-light.png` and `new-pair-dark.png` (saved as `new-pair-add.png`, see Changelog) from the running app, replacing the mockup PNGs. The HTML mockup sources stay in `docs/screenshots/src/`.
 8. [ ] **Tag `v1.0.0`** (orchestrator), after the step is done.
 
 ## Acceptance criteria
-- Apply, then Undo, restores the exact previous wallpaper (including a stock GNOME one)
-- Delete, then Undo, keeps the pair. Without Undo, the files are gone about 5 seconds later.
-- Typing "dun" in the gallery filters to Dunes
-- Every claim in the README can be checked against the running app
-- A fresh Ubuntu 26.10 VM can install the `.deb` from the README instructions alone
+- [x] Apply, then Undo, restores the exact previous wallpaper (including a stock GNOME one)
+- [x] Delete, then Undo, keeps the pair. Without Undo, the files are gone about 5 seconds later.
+- [x] Typing "dun" in the gallery filters to Dunes
+- [x] Every claim in the README can be checked against the running app
+- [ ] A fresh Ubuntu 26.10 VM can install the `.deb` from the README instructions alone (not verified, see Deferred)
+
+## Deferred
+- **Fresh-VM install check** (2026-12-04): installing from the README alone on a fresh Ubuntu 26.10 VM wasn't run. The `.deb` install was checked by hand on the development machine in S10. Run it before publishing a release.
 
 ## Decisions
 - **Undo replaces the delete confirmation** (2026-12-04), following GNOME's guidelines (undo over confirmation). A pending delete is finalized when the toast is dismissed, when another delete starts, or when the window closes.
@@ -141,3 +144,4 @@ Enter and Delete are ignored while a text field (the search entry or the rename 
   - Enter and Delete work only while the gallery has focus (GridView `activate`, plus a local shortcut for Delete), so they never act behind a dialog. As a side effect, double-clicking a card applies it, with Undo;
   - the release build is warning-free.
 - 2026-12-04: found by hand, the gallery card kept its old thumbnail after Replace. GTK reuses the row widget on `items_changed` for the same item, so the card was never rebound. `PairObject` now emits `pair-changed` from `set_pair`, and `PairCard` reloads its thumbnail on that signal. The `items_changed` workaround is removed.
+- 2026-12-04: the dark New Pair screenshot is saved as `docs/screenshots/new-pair-add.png`. The README, the metainfo screenshot URL and `AGENTS.md` point to it.

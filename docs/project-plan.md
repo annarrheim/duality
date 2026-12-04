@@ -244,7 +244,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** S · 2–4 d
 
 ### S11 — Polish and README
-- **Kind:** hardening · **Milestone:** M4 · **Status:** in-progress · **Spec:** [11-polish-and-readme.md](specs/11-polish-and-readme.md)
+- **Kind:** hardening · **Milestone:** M4 · **Status:** done · **Spec:** [11-polish-and-readme.md](specs/11-polish-and-readme.md)
 - **Goal:** v1.0: undo, search, shortcuts, robust errors, and a README you can follow with real screenshots.
 - **Scope:**
   - In: undo for Apply and Delete, search, accelerators, remembered window state (GSettings schema), handling of missing or corrupt pairs, disk-full and permission messages, the final README and screenshots
@@ -253,8 +253,8 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Brief refs:** §2 success criteria
 - **Deliverables:** UI changes, the app's GSettings schema, `README.md`, `docs/screenshots/*.png`
 - **Acceptance criteria:**
-  - [ ] Undo restores the exact previous wallpaper, including a stock one. Undo after Delete keeps the pair.
-  - [ ] A fresh Ubuntu 26.10 VM installs Duality using only the README
+  - [x] Undo restores the exact previous wallpaper, including a stock one. Undo after Delete keeps the pair.
+  - [ ] A fresh Ubuntu 26.10 VM installs Duality using only the README (deferred, see spec 11)
 - **Estimate:** M · 4–7 d
 
 ## Estimate summary
@@ -286,3 +286,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: S07 done. Checked by hand on GNOME 51: the Settings listing, picking the pair from Settings, toggling, deleting and restarting. Review fixes are recorded in spec 07.
 - 2026-12-04: scope cut D8 (user decision): S08 (CLI) and S09 (import/export) dropped, and the Unsplash roadmap removed. S14 added and done: the Export button is removed and the docs updated. S10 now depends on S01–S07, S13 and S14, without the `.duality` MIME type or completions.
 - 2026-12-04: S10 done. Checked by hand: installing the `.deb`, the app-grid icon and launch, Open With from Files, and `apt remove`. lintian shows no errors and 2 accepted warnings. The review fixes are recorded in spec 10.
+- 2026-12-04: S11 done; v1.0.0 tagged. Undo, search, shortcuts, window state, the missing-image card and the README were checked by hand. The fresh-VM install check is deferred. Review fixes and the replace-thumbnail bug fix are recorded in spec 11.
