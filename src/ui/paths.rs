@@ -16,9 +16,35 @@ pub fn data_home() -> PathBuf {
     )
 }
 
-/// `data_home()/duality`, the root passed to `Library::open`.
+/// `Library::open` root: `$SNAP_USER_COMMON` inside a snap, else `data_home()/duality`.
 pub fn library_root() -> PathBuf {
-    data_home().join("duality")
+    library_root_from(
+        std::env::var_os("SNAP").as_deref(),
+        std::env::var_os("SNAP_USER_COMMON").as_deref(),
+        &data_home(),
+    )
+}
+
+/// Pure, for tests: `snap` = `$SNAP`, `user_common` = `$SNAP_USER_COMMON`.
+fn library_root_from(
+    snap: Option<&OsStr>,
+    user_common: Option<&OsStr>,
+    data_home: &Path,
+) -> PathBuf {
+    let default = data_home.join("duality");
+    if snap.is_none() {
+        return default;
+    }
+    match user_common.map(Path::new) {
+        Some(dir) if !dir.as_os_str().is_empty() && dir.is_absolute() => dir.to_path_buf(),
+        _ => {
+            glib::g_warning!(
+                "duality",
+                "SNAP_USER_COMMON is not usable; using the default library folder"
+            );
+            default
+        }
+    }
 }
 
 /// `data_home()/gnome-background-properties`.
@@ -113,6 +139,38 @@ mod tests {
             Some("duality".to_owned())
         );
         assert_eq!(snap_name_from(None, Some(instance), Some(name)), None);
+    }
+
+    #[test]
+    fn library_root_outside_snap() {
+        let uc = OsStr::new("/home/a/snap/duality/common");
+        assert_eq!(
+            library_root_from(None, Some(uc), Path::new("/d")),
+            PathBuf::from("/d/duality")
+        );
+        assert_eq!(
+            library_root_from(None, None, Path::new("/d")),
+            PathBuf::from("/d/duality")
+        );
+    }
+
+    #[test]
+    fn library_root_in_snap_uses_user_common() {
+        let snap = OsStr::new("/snap/duality/x1");
+        let uc = OsStr::new("/home/a/snap/duality/common");
+        assert_eq!(
+            library_root_from(Some(snap), Some(uc), Path::new("/d")),
+            PathBuf::from("/home/a/snap/duality/common")
+        );
+    }
+
+    #[test]
+    fn library_root_without_user_common_falls_back() {
+        let snap = OsStr::new("/snap/duality/x1");
+        let want = PathBuf::from("/d/duality");
+        for uc in [None, Some(OsStr::new("")), Some(OsStr::new("rel/common"))] {
+            assert_eq!(library_root_from(Some(snap), uc, Path::new("/d")), want);
+        }
     }
 
     #[test]

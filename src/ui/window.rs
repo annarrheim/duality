@@ -1007,7 +1007,11 @@ impl DualityWindow {
     /// inside a snap. Returns true only if it showed the alert now; if it was
     /// already shown, returns false so callers show their usual toast.
     fn explain_snap_access(&self, err: &LibraryError) -> bool {
-        if !err.is_permission_denied() {
+        if !err.is_permission_denied()
+            || !err
+                .io_path()
+                .is_some_and(|p| p.starts_with(super::paths::gnome_properties_dir()))
+        {
             return false;
         }
         let Some(snap) = super::paths::snap_name() else {
@@ -1018,16 +1022,14 @@ impl DualityWindow {
             return false;
         }
         let dialog = adw::AlertDialog::new(
-            Some("Duality Needs Access to Your Wallpaper Folders"),
+            Some("Duality Needs Access to GNOME Settings"),
             Some(
-                "Duality runs as a snap and can't write to ~/.local/share yet. \
-                 Run these commands in a terminal, then restart Duality:",
+                "Duality runs as a snap and can't add pairs to GNOME Settings yet. \
+                 Run this command in a terminal, then restart Duality:",
             ),
         );
         let commands = gtk::Label::builder()
-            .label(format!(
-                "snap connect {snap}:wallpaper-library\nsnap connect {snap}:gnome-background-properties"
-            ))
+            .label(format!("snap connect {snap}:gnome-background-properties"))
             .selectable(true)
             .xalign(0.0)
             .css_classes(["monospace"])

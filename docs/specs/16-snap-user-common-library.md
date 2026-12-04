@@ -86,7 +86,7 @@ impl LibraryError {
 | Install, apply, `gsettings get`, Settings, refresh, and a disconnected plug | manual | AC1, AC3, AC4 | two images |
 
 ## Tasks
-1. [ ] **Library root and alert scope** — tier: sonnet — files: `src/ui/paths.rs`, `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces, Errors — done when the four new tests pass and all four cargo checks pass.
+1. [x] **Library root and alert scope** — tier: sonnet — files: `src/ui/paths.rs`, `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces, Errors — done when the four new tests pass and all four cargo checks pass.
 2. [ ] **Drop the plug, rebuild** — tier: haiku — files: `snap/snapcraft.yaml` — uses: AC2 — done when `snapcraft clean && scripts/build-snap.sh` succeeds and `snap-review` lists only the `gnome-background-properties` and `dbus-duality` declaration errors.
 3. [x] **README** — tier: haiku — files: `README.md` — uses: Design decisions, Errors (removal, `.deb` + snap) — done when AC5's content is there and no snap text still mentions `wallpaper-library` or a shared library. Use no concrete versions.
 4. [ ] **Manual checks** — tier: manual (user) — done when AC1, AC3 and AC4 are checked. Install with `sudo snap install --dangerous`, which keeps the existing connections; disconnect `wallpaper-library` first if it's still listed.
@@ -103,3 +103,4 @@ impl LibraryError {
 
 ## Changelog
 - 2026-12-04 — created after the store review of S15.
+- 2026-12-04 — T1: `library_root_from` takes `data_home: &Path` instead of `PathBuf`, because clippy's `needless_pass_by_value` fails under `-D warnings`.

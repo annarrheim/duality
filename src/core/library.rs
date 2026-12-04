@@ -43,6 +43,15 @@ impl LibraryError {
     pub fn is_permission_denied(&self) -> bool {
         matches!(self, Self::Io { source, .. } if source.kind() == std::io::ErrorKind::PermissionDenied)
     }
+
+    /// The path of an `Io` error, if any.
+    #[must_use]
+    pub fn io_path(&self) -> Option<&Path> {
+        match self {
+            Self::Io { path, .. } => Some(path),
+            _ => None,
+        }
+    }
 }
 
 fn io_message(path: &Path, source: &std::io::Error) -> String {
@@ -643,6 +652,16 @@ mod tests {
             source: std::io::Error::from(std::io::ErrorKind::NotFound),
         };
         assert!(!other.is_permission_denied());
+    }
+
+    #[test]
+    fn io_path_is_reported() {
+        let err = LibraryError::Io {
+            path: PathBuf::from("/x/y"),
+            source: std::io::Error::from(std::io::ErrorKind::NotFound),
+        };
+        assert_eq!(err.io_path(), Some(Path::new("/x/y")));
+        assert_eq!(LibraryError::EmptyName.io_path(), None);
     }
 
     const EXAMPLE: &str = r#"{
