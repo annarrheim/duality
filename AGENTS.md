@@ -33,7 +33,7 @@ Pipeline: brief → plan → spec → code. When the brief changes, update the p
 | Stack | Rust stable, `gtk4` (as `gtk`), `libadwaita` (as `adw`), Cargo |
 | Binary | A single `duality` that opens the GUI. There is no CLI (dropped, plan D8). |
 | UI definitions | GTK `.ui` XML composite templates in a GResource compiled by `build.rs` (`glib-build-tools`). **No Blueprint.** |
-| Storage | Images are **copied** to `~/.local/share/duality/pairs/<pair-id>/{manifest.json, light.<ext>, dark.<ext>}`. Writes are atomic: build in a temporary folder, then rename. The manifest has a `version` field. |
+| Storage | Images are **copied** to `~/.local/share/duality/pairs/<pair-id>/{manifest.json, light.<ext>, dark.<ext>}` (in the snap: `$SNAP_USER_COMMON/pairs/<pair-id>/`, plan D10). Writes are atomic: build in a temporary folder, then rename. The manifest has a `version` field. |
 | GNOME Settings | Write `~/.local/share/gnome-background-properties/duality-<pair-id>.xml`. **Only ever touch files with the `duality-` prefix.** |
 | Wallpaper options | None in v1: no fit mode, lock screen or image edits. Don't touch `picture-options`. |
 | Gallery order | Newest first |

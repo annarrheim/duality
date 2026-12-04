@@ -17,6 +17,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | D7 | Image-format risk (brief §8) | Add **S13**, a spike before S06 (proposed) | It decides which formats `core::images` accepts. Cheap to check, expensive to discover after release. |
 | D8 | Scope cut (user decision, 2026-12-04) | Drop the CLI (S08), `.duality` import/export (S09) and the Unsplash roadmap. Remove the Export button (S14). Duality is GUI-only. | Each would add code and attack surface (untrusted archives, network) for features the author doesn't need. A small app has fewer bugs. |
 | D9 | Snap distribution (user decision, 2026-12-04) | Add **S15**: a strict snap (`core26` + `gnome` extension, amd64) on the Snap Store and in the release zip, next to the `.deb`. `personal-files` plugs give write access to the real `~/.local/share/duality` and `gnome-background-properties`. Flatpak and PPA stay out. | Reaches users who install from App Center/the store and gets refreshes for free. Using the real-home folders keeps the Settings listing and one library shared with the `.deb`. |
+| D10 | Snap library location (user decision, 2026-12-04, after store review) | Inside the snap, the library lives in `$SNAP_USER_COMMON`, and the `wallpaper-library` plug is dropped (**S16**). Only `gnome-background-properties` keeps `personal-files`. This amends D9. | The store reviewer asked for it. The path is stable across refreshes, and Shell can read it. Sharing a library with the `.deb` wasn't needed. |
 
 ## Milestones
 | Milestone | Outcome | Steps | Estimate |
@@ -26,7 +27,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | M2: usable app | Gallery, New Pair dialog and details pane, drag and drop onto the New Pair slots | S13, S04, S05, S06 | 10.5–18 d |
 | M3: platform citizen | Pairs listed in GNOME Settings | S07 (S08 dropped) | 2–3 d |
 | M4: shippable | Scope cut, `.deb`, polish and README | S14, S10, S11 (S09 dropped) | 6–11 d |
-| M5: Snap Store | Duality installs as a snap from the store | S15 | 2–4 d |
+| M5: Snap Store | Duality installs as a snap from the store | S15, S16 | 2.5–5 d |
 
 ## Dependency graph
 ```mermaid
@@ -40,7 +41,7 @@ graph LR
   S07 --> S14
   S06 --> S14
   S14 --> S10 --> S11
-  S11 --> S15
+  S11 --> S15 --> S16
 ```
 Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were dropped, D8.)
 
@@ -277,6 +278,21 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
   - [ ] It is on the store's `edge` channel and the auto-connect request is filed (the request is [filed](https://forum.snapcraft.io/t/personal-files-and-d-bus-request-for-duality/54794); revision 1 is held for store review before it reaches `edge`)
 - **Estimate:** S · 2–4 d
 
+### S16 — Snap library in SNAP_USER_COMMON
+- **Kind:** release · **Milestone:** M5 · **Status:** specced · **Spec:** [16-snap-user-common-library.md](specs/16-snap-user-common-library.md)
+- **Goal:** Follow the store review: inside the snap, keep the library in `$SNAP_USER_COMMON` and drop the `wallpaper-library` plug.
+- **Scope:**
+  - In: `paths::library_root()` in a snap, narrowing the alert to the Settings folder, `snapcraft.yaml`, the README, a new upload and the forum reply
+  - Out: migrating data from `~/.local/share/duality`, the Wallpaper portal
+- **Depends on:** S15
+- **Brief refs:** §6 "Packaging"
+- **Deliverables:** code and README changes, a new `.snap` revision on the store
+- **Acceptance criteria:**
+  - [ ] In the snap, pairs and the applied wallpaper live under `~/snap/duality/common`; the `.deb` is unchanged
+  - [ ] `snap-review` flags only `gnome-background-properties` and `dbus-duality`
+  - [ ] The Settings listing, refresh and the narrowed alert work
+- **Estimate:** XS · 0.5–1 d
+
 ## Estimate summary
 - **Total:** 32–57 person-days (was 33–59 before S06 was narrowed), of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
 - **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S14 → S10 → S11. As a solo project this is almost the whole plan.
@@ -313,3 +329,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: S15 done. The snap builds on core26 and was checked by hand on Ubuntu 26.10: install, connect, the missing-access alert, apply, the Settings listing, a library shared with the `.deb`, refresh and remove. Found by hand: the app needs a session-bus `dbus` slot for its app ID. Revision 1 is uploaded and held for store review. Deferred: the forum auto-connect request and checking the release zip at the next release.
 - 2026-12-04: S15 store request filed on the Snapcraft forum. Only the store's review of revision 1 is left before the release to `edge`.
 - 2026-12-04: v1.1.0 tagged (local). The release zip holds the `.snap`, so S15's AC10 is checked.
+- 2026-12-04: the store reviewer suggested `$SNAP_USER_COMMON` for the snap's library and asked about the Wallpaper portal; the dbus slot was approved. D10 (user decision): S16 added and specced. It moves the snap library and keeps `gnome-background-properties`.
