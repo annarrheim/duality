@@ -7,7 +7,7 @@ use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gio, glib};
 
 use duality::core::images;
-use duality::core::library::{Library, Pair, Variant};
+use duality::core::library::{Library, LibraryError, Pair, Variant};
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
 use super::mini_desktop::MiniDesktop;
@@ -79,6 +79,7 @@ mod imp {
         pub apply_handler: RefCell<Option<(PairObject, glib::SignalHandlerId)>>,
         /// True while `update_pane` sets widget values, so handlers ignore them.
         pub updating_pane: Cell<bool>,
+        pub snap_alert_shown: Cell<bool>,
         pub editing_object: RefCell<Option<PairObject>>,
         /// Ids of pairs with a replace running.
         pub replacing: RefCell<HashSet<String>>,
@@ -127,6 +128,7 @@ mod imp {
                 background: RefCell::new(None),
                 apply_handler: RefCell::new(None),
                 updating_pane: Cell::new(false),
+                snap_alert_shown: Cell::new(false),
                 editing_object: RefCell::new(None),
                 replacing: RefCell::new(HashSet::new()),
                 new_pair_dialog: RefCell::new(glib::WeakRef::new()),
@@ -312,7 +314,11 @@ mod imp {
                     }
                     obj.sync_settings();
                 }
-                Err(err) => obj.toast(&err.to_string()),
+                Err(err) => {
+                    if !obj.explain_snap_access(&err) {
+                        obj.toast(&err.to_string());
+                    }
+                }
             }
         }
     }
@@ -358,9 +364,8 @@ fn state_settings() -> Option<gio::Settings> {
 }
 
 fn open_library() -> Result<Library, duality::core::library::LibraryError> {
-    Library::open(glib::user_data_dir().join("duality")).map(|library| {
-        library.with_gnome_properties(glib::user_data_dir().join("gnome-background-properties"))
-    })
+    Library::open(super::paths::library_root())
+        .map(|library| library.with_gnome_properties(super::paths::gnome_properties_dir()))
 }
 
 fn current_wallpaper() -> (Option<PathBuf>, Option<PathBuf>) {
@@ -866,7 +871,9 @@ impl DualityWindow {
         };
         let old = backend.current_uris().ok();
         if let Err(err) = library.apply(&pair.id(), &backend) {
-            self.toast(&err.to_string());
+            if !self.explain_snap_access(&err) {
+                self.toast(&err.to_string());
+            }
             return;
         }
         let store = &self.imp().store;
@@ -975,7 +982,9 @@ impl DualityWindow {
             return;
         };
         let id = pending.object.id();
-        if let Err(err) = library.remove(&id) {
+        if let Err(err) = library.remove(&id)
+            && !self.explain_snap_access(&err)
+        {
             self.toast(&err.to_string());
         }
         imp.cache.remove(&id);
@@ -987,9 +996,46 @@ impl DualityWindow {
         let Some(library) = self.imp().library.get() else {
             return;
         };
-        if let Err(err) = library.sync_gnome_properties() {
+        if let Err(err) = library.sync_gnome_properties()
+            && !self.explain_snap_access(&err)
+        {
             self.toast(&format!("Couldn't update GNOME Settings: {err}"));
         }
+    }
+
+    /// Shows the snap-access alert once per run if `err` is a permission error
+    /// inside a snap. Returns true if it showed it (or already had), so callers
+    /// skip their usual toast.
+    fn explain_snap_access(&self, err: &LibraryError) -> bool {
+        if !err.is_permission_denied() {
+            return false;
+        }
+        let Some(snap) = super::paths::snap_name() else {
+            return false;
+        };
+        let imp = self.imp();
+        if imp.snap_alert_shown.replace(true) {
+            return true;
+        }
+        let dialog = adw::AlertDialog::new(
+            Some("Duality Needs Access to Your Wallpaper Folders"),
+            Some(
+                "Duality runs as a snap and can't write to ~/.local/share yet. \
+                 Run these commands in a terminal, then restart Duality:",
+            ),
+        );
+        let commands = gtk::Label::builder()
+            .label(format!(
+                "snap connect {snap}:wallpaper-library\nsnap connect {snap}:gnome-background-properties"
+            ))
+            .selectable(true)
+            .xalign(0.0)
+            .css_classes(["monospace"])
+            .build();
+        dialog.set_extra_child(Some(&commands));
+        dialog.add_response("ok", "OK");
+        dialog.present(Some(self));
+        true
     }
 
     pub fn toast(&self, message: &str) {

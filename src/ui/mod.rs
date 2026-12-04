@@ -5,6 +5,7 @@ mod mini_desktop;
 mod new_pair_dialog;
 mod pair_card;
 mod pair_object;
+mod paths;
 mod thumbnail;
 mod window;
 

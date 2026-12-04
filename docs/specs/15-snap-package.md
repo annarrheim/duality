@@ -1,6 +1,6 @@
 # S15 — Snap package: spec
 
-_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s15--snap-package) · Status: specced_
+_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s15--snap-package) · Status: in-progress_
 
 ## Summary
 Ship Duality as a strictly confined snap on the Snap Store, alongside the `.deb`. The snap is built by `snapcraft` on `base: core26` with the `gnome` extension, so GTK 4.24 and libadwaita 1.10 come from the shared `gnome-core26` content snap. Two `personal-files` plugs give the sandbox write access to the **real** `~/.local/share/duality` and `~/.local/share/gnome-background-properties`, so the snap and the `.deb` share one library and the GNOME Settings listing keeps working. The app learns to find the real home inside the sandbox and to tell the user how to connect the plugs while the store's auto-connect approval is pending.
@@ -242,8 +242,8 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 ## Tasks
 <!-- Tier: haiku | sonnet | opus. "Uses" lists the spec sections an implementer needs. -->
 1. [x] **Build tooling ready** — tier: manual (user) — files: none — uses: New dependencies — done when `snapcraft --version` reports ≥ 9.2 and `lxd init --auto` has run. Installing snaps and LXD changes the system, so the user runs it: `sudo snap install snapcraft --classic && sudo snap install lxd && sudo lxd init --auto && sudo usermod -aG lxd $USER`.
-2. [ ] **Real-home paths** — tier: sonnet — files: `src/ui/paths.rs` (new), `src/ui/mod.rs`, `src/ui/window.rs`, `src/ui/new_pair_dialog.rs` — uses: Interfaces (`paths`) — done when the four `glib::user_data_dir()` call sites use `paths`, the three `paths` tests pass, and all four cargo checks pass.
-3. [ ] **Permission helper and snap-access alert** — tier: sonnet — files: `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces (`is_permission_denied`, Snap-access alert), Errors — done when the library test passes. The startup error and the apply, remove and sync error paths call `explain_snap_access` before toasting. Outside a snap, the behaviour is unchanged.
+2. [x] **Real-home paths** — tier: sonnet — files: `src/ui/paths.rs` (new), `src/ui/mod.rs`, `src/ui/window.rs`, `src/ui/new_pair_dialog.rs` — uses: Interfaces (`paths`) — done when the four `glib::user_data_dir()` call sites use `paths`, the three `paths` tests pass, and all four cargo checks pass.
+3. [x] **Permission helper and snap-access alert** — tier: sonnet — files: `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces (`is_permission_denied`, Snap-access alert), Errors — done when the library test passes. The startup error and the apply, remove and sync error paths call `explain_snap_access` before toasting. Outside a snap, the behaviour is unchanged.
 4. [ ] **snapcraft.yaml and build script** — tier: opus — files: `snap/snapcraft.yaml`, `scripts/build-snap.sh`, `.gitignore` — uses: Interfaces (snapcraft.yaml), Design decisions — done when `scripts/build-snap.sh` produces `target/snap/duality_<version>_amd64.snap` and the `verify` keys are resolved against `snapcraft expand-extensions`, with the actual values recorded in Decisions. `snap-review` reports no errors (AC1).
 5. [ ] **Manual checks** — tier: manual (user + agent) — files: this spec — uses: Acceptance criteria — done when AC2–AC9 are checked on Ubuntu 26.10 and the results noted here.
 6. [ ] **Release script** — tier: haiku — files: `scripts/release.sh` — uses: Design decisions (Release zip) — done when the zip lists the `.snap` and `sha256sum -c SHA256SUMS` passes inside it (AC10). The script's header comment names the new requirement (snapcraft).
@@ -270,3 +270,4 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 ## Changelog
 - 2026-12-04 — created.
 - 2026-12-04 — AGENTS.md and the brief were updated for D9 together with the plan, so they're no longer part of task 7.
+- 2026-12-04 — T2–T3: `snap_name()` returns `"duality"` when `$SNAP` is set but `$SNAP_NAME` is empty or missing. The alert is hooked into the startup open, apply, delete and settings-sync paths; the rename, replace-image and new-pair errors still only toast.

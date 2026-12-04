@@ -261,7 +261,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** M · 4–7 d
 
 ### S15 — Snap package
-- **Kind:** release · **Milestone:** M5 · **Status:** specced · **Spec:** [15-snap-package.md](specs/15-snap-package.md)
+- **Kind:** release · **Milestone:** M5 · **Status:** in-progress · **Spec:** [15-snap-package.md](specs/15-snap-package.md)
 - **Goal:** `scripts/build-snap.sh` produces a strictly confined snap that works like the `.deb`, and it is published to the Snap Store (edge first).
 - **Scope:**
   - In: `snap/snapcraft.yaml` (`core26`, `gnome` extension, amd64), `personal-files` plugs for the real `~/.local/share/duality` and `gnome-background-properties`, finding the real home inside the snap, a `snap connect` hint when access is missing, the `.snap` in the release zip, README, store registration and the auto-connect request

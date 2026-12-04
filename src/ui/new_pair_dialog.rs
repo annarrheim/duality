@@ -352,13 +352,12 @@ impl NewPairDialog {
         imp.add_button.set_sensitive(false);
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let root = glib::user_data_dir().join("duality");
+            let root = super::paths::library_root();
             let worker_root = root.clone();
             let toast_name = name.clone();
             let added = gio::spawn_blocking(move || {
-                let library = Library::open(worker_root)?.with_gnome_properties(
-                    glib::user_data_dir().join("gnome-background-properties"),
-                );
+                let library = Library::open(worker_root)?
+                    .with_gnome_properties(super::paths::gnome_properties_dir());
                 let pair = library.add(&name, &light, &dark)?;
                 let id = pair.id().to_owned();
                 let hide_error = if show {
@@ -397,9 +396,8 @@ impl NewPairDialog {
             }
             if apply {
                 let applied = Library::open(root).and_then(|library| {
-                    let library = library.with_gnome_properties(
-                        glib::user_data_dir().join("gnome-background-properties"),
-                    );
+                    let library =
+                        library.with_gnome_properties(super::paths::gnome_properties_dir());
                     let backend = GSettingsBackend::new()?;
                     library.apply(&id, &backend)
                 });

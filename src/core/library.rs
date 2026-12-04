@@ -37,6 +37,14 @@ pub enum LibraryError {
     Wallpaper(#[from] WallpaperError),
 }
 
+impl LibraryError {
+    /// True for `Io` errors whose source kind is `PermissionDenied`.
+    #[must_use]
+    pub fn is_permission_denied(&self) -> bool {
+        matches!(self, Self::Io { source, .. } if source.kind() == std::io::ErrorKind::PermissionDenied)
+    }
+}
+
 fn io_message(path: &Path, source: &std::io::Error) -> String {
     use std::io::ErrorKind;
     match source.kind() {
@@ -620,6 +628,22 @@ mod tests {
 
     use super::*;
     use crate::core::wallpaper::MemoryBackend;
+
+    #[test]
+    fn permission_denied_is_detected() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::TempDir::new().unwrap();
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o555)).unwrap();
+        let err = Library::open(dir.path().join("lib")).err();
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(err.expect("open must fail").is_permission_denied());
+        assert!(!LibraryError::EmptyName.is_permission_denied());
+        let other = LibraryError::Io {
+            path: PathBuf::from("/x"),
+            source: std::io::Error::from(std::io::ErrorKind::NotFound),
+        };
+        assert!(!other.is_permission_denied());
+    }
 
     const EXAMPLE: &str = r#"{
       "version": 1,
