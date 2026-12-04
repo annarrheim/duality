@@ -279,7 +279,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** S · 2–4 d
 
 ### S16 — Snap library in SNAP_USER_COMMON
-- **Kind:** release · **Milestone:** M5 · **Status:** in-progress · **Spec:** [16-snap-user-common-library.md](specs/16-snap-user-common-library.md)
+- **Kind:** release · **Milestone:** M5 · **Status:** done · **Spec:** [16-snap-user-common-library.md](specs/16-snap-user-common-library.md)
 - **Goal:** Follow the store review: inside the snap, keep the library in `$SNAP_USER_COMMON` and drop the `wallpaper-library` plug.
 - **Scope:**
   - In: `paths::library_root()` in a snap, narrowing the alert to the Settings folder, `snapcraft.yaml`, the README, a new upload and the forum reply
@@ -288,9 +288,9 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Brief refs:** §6 "Packaging"
 - **Deliverables:** code and README changes, a new `.snap` revision on the store
 - **Acceptance criteria:**
-  - [ ] In the snap, pairs and the applied wallpaper live under `~/snap/duality/common`; the `.deb` is unchanged
-  - [ ] `snap-review` flags only `gnome-background-properties` and `dbus-duality`
-  - [ ] The Settings listing, refresh and the narrowed alert work
+  - [x] In the snap, pairs and the applied wallpaper live under `~/snap/duality/common`; the `.deb` is unchanged
+  - [x] `snap-review` flags only `gnome-background-properties` and `dbus-duality`
+  - [x] The Settings listing, refresh and the narrowed alert work
 - **Estimate:** XS · 0.5–1 d
 
 ## Estimate summary
@@ -330,3 +330,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: S15 store request filed on the Snapcraft forum. Only the store's review of revision 1 is left before the release to `edge`.
 - 2026-12-04: v1.1.0 tagged (local). The release zip holds the `.snap`, so S15's AC10 is checked.
 - 2026-12-04: the store reviewer suggested `$SNAP_USER_COMMON` for the snap's library and asked about the Wallpaper portal; the dbus slot was approved. D10 (user decision): S16 added and specced. It moves the snap library and keeps `gnome-background-properties`.
+- 2026-12-04: S16 done. The snap library is in `$SNAP_USER_COMMON` and only `gnome-background-properties` needs `personal-files`. Checked by hand, then released as v1.1.1, store revision 2. The store review is still pending.

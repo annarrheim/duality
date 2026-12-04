@@ -1,6 +1,6 @@
 # S16 — Snap library in SNAP_USER_COMMON: spec
 
-_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s16--snap-library-in-snap_user_common) · Status: in-progress_
+_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s16--snap-library-in-snap_user_common) · Status: done_
 
 ## Summary
 Follow the Snap Store review of S15 ([forum](https://forum.snapcraft.io/t/personal-files-and-d-bus-request-for-duality/54794)). Inside the snap, the pair library moves from the real `~/.local/share/duality` to `$SNAP_USER_COMMON` (`~/snap/duality/common`), and the `wallpaper-library` `personal-files` plug is dropped. The `gnome-background-properties` plug stays, because only XML files in that folder put a pair in Settings › Appearance, and the Wallpaper portal can set only one image, not a light/dark pair. The `.deb` is unchanged.
@@ -14,11 +14,11 @@ Follow the Snap Store review of S15 ([forum](https://forum.snapcraft.io/t/person
 - **Glossary terms used:** pair, library, apply, GNOME Settings listing
 
 ## Acceptance criteria
-- [ ] AC1 — Inside the snap, new pairs are stored under `~/snap/duality/common/pairs/<id>/`, and after Apply, `picture-uri` and `picture-uri-dark` point there *(manual)*. Outside a snap, the root is still `~/.local/share/duality` *(unit)*.
+- [x] AC1 — Inside the snap, new pairs are stored under `~/snap/duality/common/pairs/<id>/`, and after Apply, `picture-uri` and `picture-uri-dark` point there *(manual)*. Outside a snap, the root is still `~/.local/share/duality` *(unit)*.
 - [x] AC2 — `snap/snapcraft.yaml` has no `wallpaper-library` plug. A clean build passes, and `snap-review` reports only the `gnome-background-properties` `personal-files` and `dbus-duality` declaration errors.
-- [ ] AC3 *(manual)* — With `gnome-background-properties` connected, the pair shows in Settings › Appearance and switches with the style. A refresh (reinstalling the build) keeps the wallpaper.
-- [ ] AC4 *(manual + unit)* — With `gnome-background-properties` disconnected, the library works, and the first Settings sync shows the alert with **one** command: `snap connect duality:gnome-background-properties`. A permission error on any other path doesn't show the alert.
-- [ ] AC5 — The README's snap sections describe one `snap connect` command, the library in `~/snap/duality/common`, that it isn't shared with the `.deb`, and how to remove the data. All four cargo checks pass.
+- [x] AC3 *(manual)* — With `gnome-background-properties` connected, the pair shows in Settings › Appearance and switches with the style. A refresh (reinstalling the build) keeps the wallpaper.
+- [x] AC4 *(manual + unit)* — With `gnome-background-properties` disconnected, the library works, and the first Settings sync shows the alert with **one** command: `snap connect duality:gnome-background-properties`. A permission error on any other path doesn't show the alert.
+- [x] AC5 — The README's snap sections describe one `snap connect` command, the library in `~/snap/duality/common`, that it isn't shared with the `.deb`, and how to remove the data. All four cargo checks pass.
 
 ## Design
 
@@ -89,8 +89,8 @@ impl LibraryError {
 1. [x] **Library root and alert scope** — tier: sonnet — files: `src/ui/paths.rs`, `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces, Errors — done when the four new tests pass and all four cargo checks pass.
 2. [x] **Drop the plug, rebuild** — tier: haiku — files: `snap/snapcraft.yaml` — uses: AC2 — done when `snapcraft clean && scripts/build-snap.sh` succeeds and `snap-review` lists only the `gnome-background-properties` and `dbus-duality` declaration errors.
 3. [x] **README** — tier: haiku — files: `README.md` — uses: Design decisions, Errors (removal, `.deb` + snap) — done when AC5's content is there and no snap text still mentions `wallpaper-library` or a shared library. Use no concrete versions.
-4. [ ] **Manual checks** — tier: manual (user) — done when AC1, AC3 and AC4 are checked. Install with `sudo snap install --dangerous`, which keeps the existing connections; disconnect `wallpaper-library` first if it's still listed.
-5. [ ] **Store** — tier: manual (user) — done when the forum reply is posted and the new build is uploaded with `--release=edge`.
+4. [x] **Manual checks** — tier: manual (user) — done when AC1, AC3 and AC4 are checked. Install with `sudo snap install --dangerous`, which keeps the existing connections; disconnect `wallpaper-library` first if it's still listed.
+5. [x] **Store** — tier: manual (user) — done when the forum reply is posted and the new build is uploaded with `--release=edge`.
 
 ## Estimate
 0.5–1 person-day, plus the store's review time.
@@ -104,3 +104,4 @@ impl LibraryError {
 ## Changelog
 - 2026-12-04 — created after the store review of S15.
 - 2026-12-04 — T1: `library_root_from` takes `data_home: &Path` instead of `PathBuf`, because clippy's `needless_pass_by_value` fails under `-D warnings`.
+- 2026-12-04 — done: AC1, AC3 and AC4 checked by hand by the user on the 1.1.1 snap. Released as v1.1.1 on GitHub and uploaded as store revision 2 (`edge`, held for review). The forum reply is posted.
