@@ -15,7 +15,7 @@ Follow the Snap Store review of S15 ([forum](https://forum.snapcraft.io/t/person
 
 ## Acceptance criteria
 - [ ] AC1 — Inside the snap, new pairs are stored under `~/snap/duality/common/pairs/<id>/`, and after Apply, `picture-uri` and `picture-uri-dark` point there *(manual)*. Outside a snap, the root is still `~/.local/share/duality` *(unit)*.
-- [ ] AC2 — `snap/snapcraft.yaml` has no `wallpaper-library` plug. A clean build passes, and `snap-review` reports only the `gnome-background-properties` `personal-files` and `dbus-duality` declaration errors.
+- [x] AC2 — `snap/snapcraft.yaml` has no `wallpaper-library` plug. A clean build passes, and `snap-review` reports only the `gnome-background-properties` `personal-files` and `dbus-duality` declaration errors.
 - [ ] AC3 *(manual)* — With `gnome-background-properties` connected, the pair shows in Settings › Appearance and switches with the style. A refresh (reinstalling the build) keeps the wallpaper.
 - [ ] AC4 *(manual + unit)* — With `gnome-background-properties` disconnected, the library works, and the first Settings sync shows the alert with **one** command: `snap connect duality:gnome-background-properties`. A permission error on any other path doesn't show the alert.
 - [ ] AC5 — The README's snap sections describe one `snap connect` command, the library in `~/snap/duality/common`, that it isn't shared with the `.deb`, and how to remove the data. All four cargo checks pass.
@@ -87,7 +87,7 @@ impl LibraryError {
 
 ## Tasks
 1. [x] **Library root and alert scope** — tier: sonnet — files: `src/ui/paths.rs`, `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces, Errors — done when the four new tests pass and all four cargo checks pass.
-2. [ ] **Drop the plug, rebuild** — tier: haiku — files: `snap/snapcraft.yaml` — uses: AC2 — done when `snapcraft clean && scripts/build-snap.sh` succeeds and `snap-review` lists only the `gnome-background-properties` and `dbus-duality` declaration errors.
+2. [x] **Drop the plug, rebuild** — tier: haiku — files: `snap/snapcraft.yaml` — uses: AC2 — done when `snapcraft clean && scripts/build-snap.sh` succeeds and `snap-review` lists only the `gnome-background-properties` and `dbus-duality` declaration errors.
 3. [x] **README** — tier: haiku — files: `README.md` — uses: Design decisions, Errors (removal, `.deb` + snap) — done when AC5's content is there and no snap text still mentions `wallpaper-library` or a shared library. Use no concrete versions.
 4. [ ] **Manual checks** — tier: manual (user) — done when AC1, AC3 and AC4 are checked. Install with `sudo snap install --dangerous`, which keeps the existing connections; disconnect `wallpaper-library` first if it's still listed.
 5. [ ] **Store** — tier: manual (user) — done when the forum reply is posted and the new build is uploaded with `--release=edge`.

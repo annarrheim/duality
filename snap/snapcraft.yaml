@@ -20,7 +20,6 @@ apps:
     plugs:
       - home
       - gsettings
-      - wallpaper-library
       - gnome-background-properties
     slots:
       - dbus-duality
@@ -33,10 +32,6 @@ slots:
     name: io.github.annarrheim.Duality
 
 plugs:
-  wallpaper-library:
-    interface: personal-files
-    write:
-      - $HOME/.local/share/duality
   gnome-background-properties:
     interface: personal-files
     write:
