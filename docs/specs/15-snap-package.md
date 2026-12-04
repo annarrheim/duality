@@ -30,7 +30,7 @@ Sharpened from the plan entry. Criteria marked *(manual)* are checked by hand on
 - [x] AC8 *(manual)* — The window size and the selected pair are remembered across restarts (the app's own schema is found inside the snap).
 - [x] AC9 *(manual)* — Installing a second build over the first (a new revision) keeps the wallpaper and the library. `sudo snap remove --purge duality` leaves `~/.local/share/duality` and the `duality-*.xml` files in place.
 - [ ] AC10 — `scripts/release.sh` puts `duality_<version>_amd64.snap` in the release zip and in `SHA256SUMS`.
-- [ ] AC11 *(manual, user)* — The name `duality` is registered, a build is uploaded to the `edge` channel, and the `personal-files` auto-connect request is filed on the Snapcraft forum. Its link is recorded under *Decisions* below.
+- [x] AC11 *(manual, user)* — The name `duality` is registered, a build is uploaded to the `edge` channel, and the `personal-files` auto-connect request is filed on the Snapcraft forum. Its link is recorded under *Decisions* below.
 - [x] AC12 — The README documents installing from the store, the two `snap connect` commands, and removing snap data. `cargo build`, `fmt --check`, `clippy -D warnings` and `test` pass.
 
 ## Design
@@ -248,14 +248,14 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 5. [x] **Manual checks** — tier: manual (user + agent) — files: this spec — uses: Acceptance criteria — done when AC2–AC9 are checked on Ubuntu 26.10 and the results noted here.
 6. [ ] **Release script** — tier: haiku — files: `scripts/release.sh` — uses: Design decisions (Release zip) — done when the zip lists the `.snap` and `sha256sum -c SHA256SUMS` passes inside it (AC10). The script's header comment names the new requirement (snapcraft).
 7. [x] **Docs** — tier: haiku — files: `README.md` — uses: Files, Errors (`.deb`+snap, purge, `XDG_DATA_HOME`) — done when the README has "From the Snap Store" (`sudo snap install duality`, the two `snap connect` lines, noted as needed until the store approves auto-connect), snap data removal and "Building the snap" (AC12).
-8. [ ] **Store** — tier: manual (user) — files: this spec (Decisions) — uses: Design decisions (Channel) — done when `snapcraft login`, `snapcraft register duality` and `snapcraft upload --release=edge target/snap/duality_*.snap` have run. The forum post in *store-requests* asks for `personal-files` auto-connect for `wallpaper-library` and `gnome-background-properties`, explaining why each path is needed, and for the `dbus-duality` session-bus slot (`io.github.annarrheim.Duality`). Its link is recorded here (AC11).
+8. [x] **Store** — tier: manual (user) — files: this spec (Decisions) — uses: Design decisions (Channel) — done when `snapcraft login`, `snapcraft register duality` and `snapcraft upload --release=edge target/snap/duality_*.snap` have run. The forum post in *store-requests* asks for `personal-files` auto-connect for `wallpaper-library` and `gnome-background-properties`, explaining why each path is needed, and for the `dbus-duality` session-bus slot (`io.github.annarrheim.Duality`). Its link is recorded here (AC11).
 
 ## Estimate
 2–4 person-days. That's about 0.5 d for code (tasks 2–3), 1–1.5 d for snapcraft.yaml iterations in LXD, 0.5–1 d for manual checks, and 0.5–1 d for release, docs and store. The store's review time is outside this estimate, and promoting to `stable` waits on it.
 
 ## Deferred
 - AC10 (release zip holds the `.snap`) and task 6's check: `release.sh` only runs on a clean tagged tree, so they're checked at the next release. The code is in (14c3780). → next release
-- AC11 / task 8, the rest: the forum request in *store-requests* (draft in the S15 session), then the revision-1 review and the release to `edge` → user, later
+- Store review of revision 1 and the auto-connect grant ([forum request](https://forum.snapcraft.io/t/personal-files-and-d-bus-request-for-duality/54794)), then the release to `edge` → user, waiting on the store
 - Promote `edge` → `stable` once the store grants auto-connect, and drop the README's `snap connect` note → no step needed (a release task)
 - `arm64` builds → new step needed
 - `removable-media` plug for "Open With" on USB drives → new step needed if anyone asks
@@ -269,7 +269,7 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 - 2026-12-04 (user): snapcraft 9.2.2 and LXD 6.10.2 are installed, and the user is in the `lxd` group. The user is logged in to the store, and the name `duality` is registered (public, 2026-12-04T10:21:41Z), so the snap name stays `duality`. Task 8 still needs the upload to `edge` and the forum request.
 - 2026-12-04 (T4, `verify` keys resolved by the first build): `command: bin/duality` (the rust plugin runs `cargo install --locked --root $CRAFT_PART_INSTALL`). The schema lands in `usr/share/glib-2.0/schemas`, and the extension's launcher puts `$SNAP/usr/share` on `XDG_DATA_DIRS` and compiles schemas from there, so no `environment:` is needed. `rust-channel` isn't needed, because `rust-toolchain.toml` selects stable (1.100.1). `--output` takes a directory. No `build-packages` were needed. The `.snap` is 528 KiB.
 - 2026-12-04: building in LXD needed `ufw` to allow `lxdbr0` (in, route in, route out) on the dev machine. Docker's rules didn't block it.
-- 2026-12-04 (T8): revision 1 (1.0.1, amd64) was uploaded with `--release=edge` and is held for manual review because of the three declaration flags: https://dashboard.snapcraft.io/snaps/duality/revisions/1/. The forum request is still to be filed.
+- 2026-12-04 (T8): revision 1 (1.0.1, amd64) was uploaded with `--release=edge` and is held for manual review because of the three declaration flags: https://dashboard.snapcraft.io/snaps/duality/revisions/1/. The forum request is filed: https://forum.snapcraft.io/t/personal-files-and-d-bus-request-for-duality/54794 (personal-files for both plugs and the `dbus-duality` slot).
 - 2026-12-04: `gnome-core26` (revision 40) was checked on this machine: GTK `libgtk-4.so.1.2400.0`, and libadwaita's exported symbols are identical to the host's `1.10.0-0ubuntu2`. So core26 meets the crate features.
 
 ## Changelog
@@ -282,3 +282,4 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 - 2026-12-04 — after changing `snapcraft.yaml`, run `snapcraft clean` before the next build. A reused build container otherwise reruns the pull step and stops with "variable 'version' can be set only once".
 - 2026-12-04 — T5: AC2–AC9 checked by hand by the user on Ubuntu 26.10 with the build that has the D-Bus slot, AC6 with both plugs disconnected. Renaming a pair keeps its `pairs/<id>/` folder name; that's by design, because the ID is stable since S03.
 - 2026-12-04 — closed (user decision): AC10 and the AC11 forum request are deferred; see Deferred.
+- 2026-12-04 — AC11 and task 8 done: the forum request is filed. The store review and the release to `edge` are outside this step.
