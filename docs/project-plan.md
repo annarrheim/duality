@@ -288,3 +288,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: S10 done. Checked by hand: installing the `.deb`, the app-grid icon and launch, Open With from Files, and `apt remove`. lintian shows no errors and 2 accepted warnings. The review fixes are recorded in spec 10.
 - 2026-12-04: S11 done; v1.0.0 tagged. Undo, search, shortcuts, window state, the missing-image card and the README were checked by hand. The fresh-VM install check is deferred. Review fixes and the replace-thumbnail bug fix are recorded in spec 11.
 - 2026-12-04: fix after S11: debug builds now find the window-state schema through `env!("OUT_DIR")` instead of a path cached by `build.rs`, which went stale when the repository folder was moved.
+- 2026-12-04: fix after S10: `Cargo.toml` gains `homepage` and `repository`, so the `.deb` control fields have a `Homepage`, which App Center shows as the developer website.

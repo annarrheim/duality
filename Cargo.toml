@@ -6,6 +6,8 @@ description = "Light and dark wallpaper pairs that follow the GNOME style"
 license = "GPL-3.0-or-later"
 authors = ["Anler Hernández Peral <anler86+git@gmail.com>"]
 readme = "README.md"
+homepage = "https://github.com/annarrheim/duality"
+repository = "https://github.com/annarrheim/duality"
 keywords = ["gnome", "wallpaper", "gtk4", "libadwaita", "dark-mode"]
 categories = ["gui"]
 
