@@ -312,3 +312,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: D9 (user decision): Snap distribution added as S15 (milestone M5) and specced. It supersedes the snap part of D4. AGENTS.md and the brief now allow a snap.
 - 2026-12-04: S15 done. The snap builds on core26 and was checked by hand on Ubuntu 26.10: install, connect, the missing-access alert, apply, the Settings listing, a library shared with the `.deb`, refresh and remove. Found by hand: the app needs a session-bus `dbus` slot for its app ID. Revision 1 is uploaded and held for store review. Deferred: the forum auto-connect request and checking the release zip at the next release.
 - 2026-12-04: S15 store request filed on the Snapcraft forum. Only the store's review of revision 1 is left before the release to `edge`.
+- 2026-12-04: v1.1.0 tagged (local). The release zip holds the `.snap`, so S15's AC10 is checked.

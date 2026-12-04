@@ -29,7 +29,7 @@ Sharpened from the plan entry. Criteria marked *(manual)* are checked by hand on
 - [x] AC7 *(manual)* — Picking images with the file chooser, dropping them from Files, and "Open With Duality" from Files all work for images in `~/Pictures`.
 - [x] AC8 *(manual)* — The window size and the selected pair are remembered across restarts (the app's own schema is found inside the snap).
 - [x] AC9 *(manual)* — Installing a second build over the first (a new revision) keeps the wallpaper and the library. `sudo snap remove --purge duality` leaves `~/.local/share/duality` and the `duality-*.xml` files in place.
-- [ ] AC10 — `scripts/release.sh` puts `duality_<version>_amd64.snap` in the release zip and in `SHA256SUMS`.
+- [x] AC10 — `scripts/release.sh` puts `duality_<version>_amd64.snap` in the release zip and in `SHA256SUMS`.
 - [x] AC11 *(manual, user)* — The name `duality` is registered, a build is uploaded to the `edge` channel, and the `personal-files` auto-connect request is filed on the Snapcraft forum. Its link is recorded under *Decisions* below.
 - [x] AC12 — The README documents installing from the store, the two `snap connect` commands, and removing snap data. `cargo build`, `fmt --check`, `clippy -D warnings` and `test` pass.
 
@@ -246,7 +246,7 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 3. [x] **Permission helper and snap-access alert** — tier: sonnet — files: `src/core/library.rs`, `src/ui/window.rs` — uses: Interfaces (`is_permission_denied`, Snap-access alert), Errors — done when the library test passes. The startup error and the apply, remove and sync error paths call `explain_snap_access` before toasting. Outside a snap, the behaviour is unchanged.
 4. [x] **snapcraft.yaml and build script** — tier: opus — files: `snap/snapcraft.yaml`, `scripts/build-snap.sh`, `.gitignore` — uses: Interfaces (snapcraft.yaml), Design decisions — done when `scripts/build-snap.sh` produces `target/snap/duality_<version>_amd64.snap` and the `verify` keys are resolved against `snapcraft expand-extensions`, with the actual values recorded in Decisions. `snap-review` reports no errors (AC1).
 5. [x] **Manual checks** — tier: manual (user + agent) — files: this spec — uses: Acceptance criteria — done when AC2–AC9 are checked on Ubuntu 26.10 and the results noted here.
-6. [ ] **Release script** — tier: haiku — files: `scripts/release.sh` — uses: Design decisions (Release zip) — done when the zip lists the `.snap` and `sha256sum -c SHA256SUMS` passes inside it (AC10). The script's header comment names the new requirement (snapcraft).
+6. [x] **Release script** — tier: haiku — files: `scripts/release.sh` — uses: Design decisions (Release zip) — done when the zip lists the `.snap` and `sha256sum -c SHA256SUMS` passes inside it (AC10). The script's header comment names the new requirement (snapcraft).
 7. [x] **Docs** — tier: haiku — files: `README.md` — uses: Files, Errors (`.deb`+snap, purge, `XDG_DATA_HOME`) — done when the README has "From the Snap Store" (`sudo snap install duality`, the two `snap connect` lines, noted as needed until the store approves auto-connect), snap data removal and "Building the snap" (AC12).
 8. [x] **Store** — tier: manual (user) — files: this spec (Decisions) — uses: Design decisions (Channel) — done when `snapcraft login`, `snapcraft register duality` and `snapcraft upload --release=edge target/snap/duality_*.snap` have run. The forum post in *store-requests* asks for `personal-files` auto-connect for `wallpaper-library` and `gnome-background-properties`, explaining why each path is needed, and for the `dbus-duality` session-bus slot (`io.github.annarrheim.Duality`). Its link is recorded here (AC11).
 
@@ -254,7 +254,6 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 2–4 person-days. That's about 0.5 d for code (tasks 2–3), 1–1.5 d for snapcraft.yaml iterations in LXD, 0.5–1 d for manual checks, and 0.5–1 d for release, docs and store. The store's review time is outside this estimate, and promoting to `stable` waits on it.
 
 ## Deferred
-- AC10 (release zip holds the `.snap`) and task 6's check: `release.sh` only runs on a clean tagged tree, so they're checked at the next release. The code is in (14c3780). → next release
 - Store review of revision 1 and the auto-connect grant ([forum request](https://forum.snapcraft.io/t/personal-files-and-d-bus-request-for-duality/54794)), then the release to `edge` → user, waiting on the store
 - Promote `edge` → `stable` once the store grants auto-connect, and drop the README's `snap connect` note → no step needed (a release task)
 - `arm64` builds → new step needed
@@ -283,3 +282,4 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 - 2026-12-04 — T5: AC2–AC9 checked by hand by the user on Ubuntu 26.10 with the build that has the D-Bus slot, AC6 with both plugs disconnected. Renaming a pair keeps its `pairs/<id>/` folder name; that's by design, because the ID is stable since S03.
 - 2026-12-04 — closed (user decision): AC10 and the AC11 forum request are deferred; see Deferred.
 - 2026-12-04 — AC11 and task 8 done: the forum request is filed. The store review and the release to `edge` are outside this step.
+- 2026-12-04 — AC10 and task 6 checked with the v1.1.0 release: `duality-1.1.0.zip` holds `duality_1.1.0_amd64.deb` and `duality_1.1.0_amd64.snap`, and `sha256sum -c` passes on the zip and on `SHA256SUMS`.
