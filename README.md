@@ -133,7 +133,7 @@ cargo install cargo-deb
 
 ```sh
 ./scripts/build-deb.sh
-sudo apt install ./target/debian/duality_1.0.0_amd64.deb
+sudo apt install ./target/debian/duality_*_amd64.deb
 ```
 
 ### From source
