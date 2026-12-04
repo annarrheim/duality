@@ -261,7 +261,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** M · 4–7 d
 
 ### S15 — Snap package
-- **Kind:** release · **Milestone:** M5 · **Status:** in-progress · **Spec:** [15-snap-package.md](specs/15-snap-package.md)
+- **Kind:** release · **Milestone:** M5 · **Status:** done · **Spec:** [15-snap-package.md](specs/15-snap-package.md)
 - **Goal:** `scripts/build-snap.sh` produces a strictly confined snap that works like the `.deb`, and it is published to the Snap Store (edge first).
 - **Scope:**
   - In: `snap/snapcraft.yaml` (`core26`, `gnome` extension, amd64), `personal-files` plugs for the real `~/.local/share/duality` and `gnome-background-properties`, finding the real home inside the snap, a `snap connect` hint when access is missing, the `.snap` in the release zip, README, store registration and the auto-connect request
@@ -270,11 +270,11 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Brief refs:** §6 "Packaging"
 - **Deliverables:** `snap/snapcraft.yaml`, `scripts/build-snap.sh`, `src/ui/paths.rs`, an updated `scripts/release.sh` and README, a `.snap` on the `edge` channel
 - **Acceptance criteria:**
-  - [ ] The snap builds; `snapcraft` and `snap-review` show no errors
-  - [ ] Once installed and connected, it launches from the app grid with its icon, applies pairs from the real `~/.local/share/duality`, lists them in GNOME Settings and shares the library with the `.deb`
-  - [ ] Without the plugs connected, it shows the `snap connect` commands
-  - [ ] A refresh keeps the wallpaper. Removing the snap leaves the user's data.
-  - [ ] It is on the store's `edge` channel and the auto-connect request is filed
+  - [x] The snap builds; `snapcraft` shows no errors, and `snap-review` shows only the store-declaration errors (spec 15, AC1)
+  - [x] Once installed and connected, it launches from the app grid with its icon, applies pairs from the real `~/.local/share/duality`, lists them in GNOME Settings and shares the library with the `.deb`
+  - [x] Without the plugs connected, it shows the `snap connect` commands
+  - [x] A refresh keeps the wallpaper. Removing the snap leaves the user's data.
+  - [ ] It is on the store's `edge` channel and the auto-connect request is filed (deferred: revision 1 is uploaded and held for review; the forum request is still to be filed, see spec 15)
 - **Estimate:** S · 2–4 d
 
 ## Estimate summary
@@ -310,3 +310,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: fix after S11: debug builds now find the window-state schema through `env!("OUT_DIR")` instead of a path cached by `build.rs`, which went stale when the repository folder was moved.
 - 2026-12-04: fix after S10: `Cargo.toml` gains `homepage` and `repository`, so the `.deb` control fields have a `Homepage`, which App Center shows as the developer website.
 - 2026-12-04: D9 (user decision): Snap distribution added as S15 (milestone M5) and specced. It supersedes the snap part of D4. AGENTS.md and the brief now allow a snap.
+- 2026-12-04: S15 done. The snap builds on core26 and was checked by hand on Ubuntu 26.10: install, connect, the missing-access alert, apply, the Settings listing, a library shared with the `.deb`, refresh and remove. Found by hand: the app needs a session-bus `dbus` slot for its app ID. Revision 1 is uploaded and held for store review. Deferred: the forum auto-connect request and checking the release zip at the next release.

@@ -1,6 +1,6 @@
 # S15 — Snap package: spec
 
-_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s15--snap-package) · Status: in-progress_
+_Last updated: 2026-12-04 · Plan: [project-plan.md](../project-plan.md#s15--snap-package) · Status: done_
 
 ## Summary
 Ship Duality as a strictly confined snap on the Snap Store, alongside the `.deb`. The snap is built by `snapcraft` on `base: core26` with the `gnome` extension, so GTK 4.24 and libadwaita 1.10 come from the shared `gnome-core26` content snap. Two `personal-files` plugs give the sandbox write access to the **real** `~/.local/share/duality` and `~/.local/share/gnome-background-properties`, so the snap and the `.deb` share one library and the GNOME Settings listing keeps working. The app learns to find the real home inside the sandbox and to tell the user how to connect the plugs while the store's auto-connect approval is pending.
@@ -254,6 +254,8 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 2–4 person-days. That's about 0.5 d for code (tasks 2–3), 1–1.5 d for snapcraft.yaml iterations in LXD, 0.5–1 d for manual checks, and 0.5–1 d for release, docs and store. The store's review time is outside this estimate, and promoting to `stable` waits on it.
 
 ## Deferred
+- AC10 (release zip holds the `.snap`) and task 6's check: `release.sh` only runs on a clean tagged tree, so they're checked at the next release. The code is in (14c3780). → next release
+- AC11 / task 8, the rest: the forum request in *store-requests* (draft in the S15 session), then the revision-1 review and the release to `edge` → user, later
 - Promote `edge` → `stable` once the store grants auto-connect, and drop the README's `snap connect` note → no step needed (a release task)
 - `arm64` builds → new step needed
 - `removable-media` plug for "Open With" on USB drives → new step needed if anyone asks
@@ -279,3 +281,4 @@ Tests never set the real process environment: `data_home_from` takes its inputs 
 - 2026-12-04 — first install by hand: the app wouldn't start ("Failed to register: … Request to own name refused by policy"). As a GApplication it owns its app ID on the session bus, so `snapcraft.yaml` gains a `dbus` slot, `dbus-duality` (`bus: session`, `name: io.github.annarrheim.Duality`). snap-review flags this slot for store review too, so it joins the task 8 request.
 - 2026-12-04 — after changing `snapcraft.yaml`, run `snapcraft clean` before the next build. A reused build container otherwise reruns the pull step and stops with "variable 'version' can be set only once".
 - 2026-12-04 — T5: AC2–AC9 checked by hand by the user on Ubuntu 26.10 with the build that has the D-Bus slot, AC6 with both plugs disconnected. Renaming a pair keeps its `pairs/<id>/` folder name; that's by design, because the ID is stable since S03.
+- 2026-12-04 — closed (user decision): AC10 and the AC11 forum request are deferred; see Deferred.
