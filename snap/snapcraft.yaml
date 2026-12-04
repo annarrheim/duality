@@ -22,6 +22,15 @@ apps:
       - gsettings
       - wallpaper-library
       - gnome-background-properties
+    slots:
+      - dbus-duality
+
+slots:
+  # GApplication owns its app ID on the session bus.
+  dbus-duality:
+    interface: dbus
+    bus: session
+    name: io.github.annarrheim.Duality
 
 plugs:
   wallpaper-library:
