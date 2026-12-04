@@ -130,6 +130,7 @@ Enter and Delete are ignored while a text field (the search entry or the rename 
 - **The schema also works from source** (2026-12-04). Debug builds load a schema that `build.rs` compiles into `OUT_DIR`. Without any schema, window state isn't remembered, and nothing fails.
 - **Ctrl+O dropped** with import (plan D8).
 - **The user takes the screenshots** (2026-12-04). Wayland doesn't allow unattended window captures.
+- **The mockup sources are deleted** (2026-12-04, user decision). With real screenshots, `docs/screenshots/src/` (the HTML mockups and `render.sh`) has no further use. Git history keeps it.
 
 ## Changelog
 - 2026-12-04: the README drops the CLI examples and the Unsplash roadmap after the scope cut (plan D8).

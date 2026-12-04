@@ -13,7 +13,7 @@ Duality is a GTK4/libadwaita desktop app for **Ubuntu 26.10 / GNOME Shell 51**. 
 - `docs/project-brief.md`: the why. Goal, prior art, glossary, dependency estimates, risks and open questions.
 - `docs/project-plan.md`: the what and when. Ordered steps `S00`, `S01`, … with dependencies, acceptance criteria, estimates and **status**, plus the project-wide **Decisions** table. **This is the source of truth for progress.**
 - `docs/specs/NN-<slug>.md`: the how. One implementation spec per step: step `SNN` ↔ `docs/specs/NN-<slug>.md` (e.g. S02 ↔ `02-wallpaper-setter.md`). Older specs say "stage NN", which means step `SNN`. Each spec has Goal, Depends on, Scope/Out of scope, Design notes, Tasks, Acceptance criteria and Decisions/Open questions. New specs use the same naming and sections.
-- `docs/screenshots/`: UI mockups (`library-light.png`, `new-pair-dark.png`). The HTML sources are in `docs/screenshots/src/`; regenerate the PNGs with `docs/screenshots/src/render.sh`.
+- `docs/screenshots/`: real screenshots of the app (`library-light.png`, `new-pair-dark.png`), used by the README and the AppStream metainfo. Retake them by hand (Alt+Print) when the UI changes.
 
 Pipeline: brief → plan → spec → code. When the brief changes, update the plan. When a step is about to start and has no spec, write its spec first.
 
