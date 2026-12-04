@@ -33,6 +33,8 @@ mod imp {
         pub current_object: RefCell<Option<super::PairObject>>,
         pub binding: RefCell<Option<glib::Binding>>,
         pub name_binding: RefCell<Option<glib::Binding>>,
+        pub changed_handler: RefCell<Option<glib::SignalHandlerId>>,
+        pub cache: RefCell<Option<crate::ui::thumbnail::ThumbnailCache>>,
     }
 
     #[glib::object_subclass]
@@ -99,14 +101,37 @@ impl PairCard {
         imp.current_id.replace(Some(id.clone()));
         imp.current_object.replace(Some(obj.clone()));
 
-        if let Some((light, dark)) = cache.get(&id) {
+        imp.cache.replace(Some(cache.clone()));
+        let card = self.downgrade();
+        let handler = obj.connect_closure(
+            "pair-changed",
+            false,
+            glib::closure_local!(move |_obj: PairObject| {
+                if let Some(card) = card.upgrade() {
+                    card.load_thumbnail();
+                }
+            }),
+        );
+        imp.changed_handler.replace(Some(handler));
+        self.load_thumbnail();
+    }
+
+    /// Shows the bound pair's thumbnail, from the cache or by decoding it off the main thread.
+    fn load_thumbnail(&self) {
+        let imp = self.imp();
+        let (Some(bound), Some(cache)) = (
+            imp.current_object.borrow().clone(),
+            imp.cache.borrow().clone(),
+        ) else {
+            return;
+        };
+        if let Some((light, dark)) = cache.get(&bound.id()) {
             imp.thumbnail.set_textures(Some(&light), Some(&dark));
+            imp.thumb_stack.set_visible_child_name("thumbnail");
             return;
         }
         let card = self.clone();
-        let cache = cache.clone();
-        let pair = obj.pair();
-        let bound = obj.clone();
+        let pair = bound.pair();
         glib::spawn_future_local(async move {
             let result = cache.load(&pair).await;
             let imp = card.imp();
@@ -119,7 +144,10 @@ impl PairCard {
                 return;
             }
             match result {
-                Ok((light, dark)) => imp.thumbnail.set_textures(Some(&light), Some(&dark)),
+                Ok((light, dark)) => {
+                    imp.thumbnail.set_textures(Some(&light), Some(&dark));
+                    imp.thumb_stack.set_visible_child_name("thumbnail");
+                }
                 Err(_) => imp.thumb_stack.set_visible_child_name("missing"),
             }
         });
@@ -133,8 +161,14 @@ impl PairCard {
         if let Some(binding) = imp.name_binding.take() {
             binding.unbind();
         }
+        if let Some(handler) = imp.changed_handler.take()
+            && let Some(obj) = imp.current_object.borrow().as_ref()
+        {
+            obj.disconnect(handler);
+        }
         imp.current_id.replace(None);
         imp.current_object.replace(None);
+        imp.cache.replace(None);
         imp.thumbnail.set_textures(None, None);
         imp.thumb_stack.set_visible_child_name("thumbnail");
     }

@@ -139,3 +139,4 @@ Enter and Delete are ignored while a text field (the search entry or the rename 
   - `delete_pair_object` compares the selected item, not a filtered position;
   - Enter and Delete work only while the gallery has focus (GridView `activate`, plus a local shortcut for Delete), so they never act behind a dialog. As a side effect, double-clicking a card applies it, with Undo;
   - the release build is warning-free.
+- 2026-12-04: found by hand, the gallery card kept its old thumbnail after Replace. GTK reuses the row widget on `items_changed` for the same item, so the card was never rebound. `PairObject` now emits `pair-changed` from `set_pair`, and `PairCard` reloads its thumbnail on that signal. The `items_changed` workaround is removed.

@@ -2,11 +2,13 @@
 
 use adw::subclass::prelude::*;
 use gtk::glib;
+use gtk::glib::prelude::*;
 
 use duality::core::library::Pair;
 
 mod imp {
     use std::cell::{Cell, RefCell};
+    use std::sync::OnceLock;
 
     use adw::subclass::prelude::*;
     use gtk::glib;
@@ -44,7 +46,12 @@ mod imp {
     }
 
     #[glib::derived_properties]
-    impl ObjectImpl for PairObject {}
+    impl ObjectImpl for PairObject {
+        fn signals() -> &'static [glib::subclass::Signal] {
+            static SIGNALS: OnceLock<Vec<glib::subclass::Signal>> = OnceLock::new();
+            SIGNALS.get_or_init(|| vec![glib::subclass::Signal::builder("pair-changed").build()])
+        }
+    }
 }
 
 glib::wrapper! {
@@ -58,7 +65,7 @@ impl PairObject {
         obj
     }
 
-    /// Replaces the wrapped pair and notifies `id` and `name` listeners.
+    /// Replaces the wrapped pair, notifies `id` and `name` listeners and emits `pair-changed`.
     pub fn set_pair(&self, pair: Pair) {
         let imp = self.imp();
         imp.id.replace(pair.id().to_owned());
@@ -66,6 +73,7 @@ impl PairObject {
         imp.pair.replace(Some(pair));
         self.notify_id();
         self.notify_name();
+        self.emit_by_name::<()>("pair-changed", &[]);
     }
 
     /// A clone of the wrapped pair.

@@ -755,8 +755,8 @@ impl DualityWindow {
                 return;
             }
         };
-        object.set_pair(pair);
         imp.cache.remove(&id);
+        object.set_pair(pair);
         self.sync_settings();
         if was_applied && let Some(library) = imp.library.get() {
             let applied = GSettingsBackend::new()
@@ -765,9 +765,6 @@ impl DualityWindow {
             if let Err(err) = applied {
                 self.toast(&err);
             }
-        }
-        if let Some(position) = imp.store.find(object) {
-            imp.store.items_changed(position, 1, 1);
         }
         if self.selected_pair().as_ref() == Some(object) {
             self.update_pane();
