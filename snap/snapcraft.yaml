@@ -40,6 +40,7 @@ parts:
     parse-info: [usr/share/metainfo/io.github.annarrheim.Duality.metainfo.xml]
     override-pull: |
       craftctl default
+      rm -rf target
       craftctl set version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
     override-build: |
       craftctl default

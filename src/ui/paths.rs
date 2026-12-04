@@ -26,18 +26,28 @@ pub fn gnome_properties_dir() -> PathBuf {
     data_home().join("gnome-background-properties")
 }
 
-/// `Some("duality")` inside a snap (`$SNAP_NAME`), else `None`.
+/// The snap's instance name inside a snap, else `None`. Prefers
+/// `$SNAP_INSTANCE_NAME` (e.g. `duality_foo` for a parallel install), then
+/// `$SNAP_NAME`, then `"duality"`.
 pub fn snap_name() -> Option<String> {
     snap_name_from(
         std::env::var_os("SNAP").as_deref(),
+        std::env::var_os("SNAP_INSTANCE_NAME").as_deref(),
         std::env::var_os("SNAP_NAME").as_deref(),
     )
 }
 
-fn snap_name_from(snap: Option<&OsStr>, name: Option<&OsStr>) -> Option<String> {
+fn snap_name_from(
+    snap: Option<&OsStr>,
+    instance: Option<&OsStr>,
+    name: Option<&OsStr>,
+) -> Option<String> {
     snap?;
-    let name = name.map(|n| n.to_string_lossy().into_owned());
-    name.filter(|n| !n.is_empty())
+    [instance, name]
+        .into_iter()
+        .flatten()
+        .map(|n| n.to_string_lossy().into_owned())
+        .find(|n| !n.is_empty())
         .or_else(|| Some("duality".to_owned()))
 }
 
@@ -83,6 +93,26 @@ mod tests {
             data_home_from(Some(snap), Some(home), fb()),
             PathBuf::from("/home/a/.local/share")
         );
+    }
+
+    #[test]
+    fn snap_name_precedence() {
+        let snap = OsStr::new("/snap/duality/x1");
+        let instance = OsStr::new("duality_foo");
+        let name = OsStr::new("duality");
+        assert_eq!(
+            snap_name_from(Some(snap), Some(instance), Some(name)),
+            Some("duality_foo".to_owned())
+        );
+        assert_eq!(
+            snap_name_from(Some(snap), Some(OsStr::new("")), Some(name)),
+            Some("duality".to_owned())
+        );
+        assert_eq!(
+            snap_name_from(Some(snap), None, None),
+            Some("duality".to_owned())
+        );
+        assert_eq!(snap_name_from(None, Some(instance), Some(name)), None);
     }
 
     #[test]

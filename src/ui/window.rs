@@ -1004,8 +1004,8 @@ impl DualityWindow {
     }
 
     /// Shows the snap-access alert once per run if `err` is a permission error
-    /// inside a snap. Returns true if it showed it (or already had), so callers
-    /// skip their usual toast.
+    /// inside a snap. Returns true only if it showed the alert now; if it was
+    /// already shown, returns false so callers show their usual toast.
     fn explain_snap_access(&self, err: &LibraryError) -> bool {
         if !err.is_permission_denied() {
             return false;
@@ -1015,7 +1015,7 @@ impl DualityWindow {
         };
         let imp = self.imp();
         if imp.snap_alert_shown.replace(true) {
-            return true;
+            return false;
         }
         let dialog = adw::AlertDialog::new(
             Some("Duality Needs Access to Your Wallpaper Folders"),
