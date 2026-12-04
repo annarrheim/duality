@@ -1,3 +1,10 @@
+duality (1.1.0) unstable; urgency=medium
+
+  * Also packaged as a strictly confined snap.
+  * Inside the snap, explain how to connect the folder permissions.
+
+ -- Anler Hernández Peral <anler86+git@gmail.com>  Fri, 04 Dec 2026 21:00:00 +0000
+
 duality (1.0.1) unstable; urgency=medium
 
   * The package now lists the project homepage.

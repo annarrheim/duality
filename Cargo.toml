@@ -1,6 +1,6 @@
 [package]
 name = "duality"
-version = "1.0.1"
+version = "1.1.0"
 edition = "2024"
 description = "Light and dark wallpaper pairs that follow the GNOME style"
 license = "GPL-3.0-or-later"
