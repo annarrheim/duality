@@ -96,8 +96,6 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
-// Task 5 (the New Pair dialog) is the first caller.
-#[allow(dead_code)]
 impl CropDialog {
     pub fn new(texture: &gdk::Texture, ratio: Ratio, initial: Option<Rect>) -> Self {
         let dialog: Self = glib::Object::new();

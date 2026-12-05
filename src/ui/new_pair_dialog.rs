@@ -3,12 +3,15 @@
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
 use gtk::{gdk, gdk_pixbuf, gio, glib};
-use std::path::PathBuf;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 
+use duality::core::crop::{self, DEFAULT_RATIO, Ratio, Rect};
 use duality::core::images;
-use duality::core::library::Library;
+use duality::core::library::{Library, Pair};
 use duality::core::wallpaper::GSettingsBackend;
 
+use super::crop_dialog::CropDialog;
 use super::window::DualityWindow;
 
 #[derive(Debug, Clone, Copy)]
@@ -28,7 +31,7 @@ mod imp {
     use glib::subclass::Signal;
     use gtk::glib;
 
-    use super::DualityWindow;
+    use super::{DualityWindow, Rect};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/new-pair-dialog.ui")]
@@ -56,6 +59,10 @@ mod imp {
         #[template_child]
         pub dark_button: TemplateChild<gtk::Button>,
         #[template_child]
+        pub light_crop_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub dark_crop_button: TemplateChild<gtk::Button>,
+        #[template_child]
         pub add_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub name_row: TemplateChild<adw::EntryRow>,
@@ -70,6 +77,8 @@ mod imp {
         pub dark_path: RefCell<Option<PathBuf>>,
         pub light_pending: RefCell<Option<PathBuf>>,
         pub dark_pending: RefCell<Option<PathBuf>>,
+        pub light_crop: RefCell<Option<Rect>>,
+        pub dark_crop: RefCell<Option<Rect>>,
         pub window: OnceCell<glib::WeakRef<DualityWindow>>,
     }
 
@@ -83,6 +92,16 @@ mod imp {
         #[template_callback]
         fn on_choose_dark(&self) {
             self.obj().choose(super::Slot::Dark);
+        }
+
+        #[template_callback]
+        fn on_crop_light(&self) {
+            self.obj().crop(super::Slot::Light);
+        }
+
+        #[template_callback]
+        fn on_crop_dark(&self) {
+            self.obj().crop(super::Slot::Dark);
         }
 
         #[template_callback]
@@ -265,11 +284,9 @@ impl NewPairDialog {
         let decode_path = path.clone();
         let decoded = gio::spawn_blocking(move || {
             images::check(&decode_path).map_err(|err| Some(err.to_string()))?;
-            let texture =
-                gdk::Texture::from_file(&gio::File::for_path(&decode_path)).map_err(|_| None)?;
-            let size = gdk_pixbuf::Pixbuf::file_info(&decode_path)
-                .map_or((texture.width(), texture.height()), |(_, w, h)| (w, h));
-            Ok::<_, Option<String>>((texture, size))
+            // Oriented like the crop dialog, so a rotated photo looks the same in both.
+            let pixels = Pixels::load(&decode_path).map_err(|_| None)?;
+            Ok::<_, Option<String>>((pixels.texture(), pixels.size()))
         })
         .await;
         // Drop stale results: the slot's pending path must still be the one we decoded.
@@ -294,35 +311,49 @@ impl NewPairDialog {
         }
     }
 
+    fn slot_parts(&self, slot: Slot) -> SlotParts<'_> {
+        let imp = self.imp();
+        match slot {
+            Slot::Light => SlotParts {
+                picture: &imp.light_picture,
+                placeholder: &imp.light_placeholder,
+                chip: &imp.light_chip,
+                button: &imp.light_button,
+                crop_button: &imp.light_crop_button,
+                path: &imp.light_path,
+                crop: &imp.light_crop,
+            },
+            Slot::Dark => SlotParts {
+                picture: &imp.dark_picture,
+                placeholder: &imp.dark_placeholder,
+                chip: &imp.dark_chip,
+                button: &imp.dark_button,
+                crop_button: &imp.dark_crop_button,
+                path: &imp.dark_path,
+                crop: &imp.dark_crop,
+            },
+        }
+    }
+
+    /// Shows `texture` in the slot's card with `chip` as its caption.
+    fn show_preview(&self, slot: Slot, texture: &gdk::Texture, chip: &str) {
+        let parts = self.slot_parts(slot);
+        parts.picture.set_paintable(Some(texture));
+        parts.placeholder.set_visible(false);
+        parts.chip.set_label(chip);
+        parts.chip.set_visible(true);
+    }
+
+    /// Sets a new image for `slot`. Any crop of the previous image is dropped.
     fn set_slot(&self, slot: Slot, path: PathBuf, texture: &gdk::Texture, size: (i32, i32)) {
         let imp = self.imp();
-        let file_name = path
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let chip = format!("{file_name} · {}×{}", size.0, size.1);
-        let (picture, placeholder, chip_label, button, path_cell) = match slot {
-            Slot::Light => (
-                &*imp.light_picture,
-                &*imp.light_placeholder,
-                &*imp.light_chip,
-                &*imp.light_button,
-                &imp.light_path,
-            ),
-            Slot::Dark => (
-                &*imp.dark_picture,
-                &*imp.dark_placeholder,
-                &*imp.dark_chip,
-                &*imp.dark_button,
-                &imp.dark_path,
-            ),
-        };
-        picture.set_paintable(Some(texture));
-        placeholder.set_visible(false);
-        chip_label.set_label(&chip);
-        chip_label.set_visible(true);
-        button.set_label("Change…");
+        let chip = format!("{} · {}×{}", file_name(&path), size.0, size.1);
+        self.show_preview(slot, texture, &chip);
+        let parts = self.slot_parts(slot);
+        parts.button.set_label("Change…");
+        parts.crop.take();
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
-        *path_cell.borrow_mut() = Some(path);
+        *parts.path.borrow_mut() = Some(path);
         if !imp.name_edited.get()
             && imp.name_row.text().is_empty()
             && let Some(stem) = stem
@@ -331,7 +362,137 @@ impl NewPairDialog {
             imp.name_row.set_text(&stem);
             imp.prefilling.set(false);
         }
+        self.update_crop_sensitivity(slot);
         self.update_add_sensitivity();
+    }
+
+    /// Decodes the slot's image off the main thread, then opens the crop dialog.
+    fn crop(&self, slot: Slot) {
+        if self.imp().adding.get() {
+            return;
+        }
+        let parts = self.slot_parts(slot);
+        let Some(path) = parts.path.borrow().clone() else {
+            return;
+        };
+        // Insensitive while decoding, so a double click opens one dialog.
+        parts.crop_button.set_sensitive(false);
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let decode_path = path.clone();
+            let decoded = gio::spawn_blocking(move || {
+                let pixels = Pixels::load(&decode_path).ok()?;
+                let texture = pixels.texture();
+                Some((pixels, texture))
+            })
+            .await;
+            this.update_crop_sensitivity(slot);
+            if this.slot_parts(slot).path.borrow().as_ref() != Some(&path) {
+                return; // The slot got another image meanwhile.
+            }
+            let Ok(Some((pixels, texture))) = decoded else {
+                this.toast(&format!("Couldn't open {}", file_name(&path)));
+                return;
+            };
+            this.open_crop_dialog(slot, path, pixels, texture);
+        });
+    }
+
+    fn open_crop_dialog(&self, slot: Slot, path: PathBuf, pixels: Pixels, texture: gdk::Texture) {
+        // Keep the previous box only if it still fits the image.
+        let initial = (*self.slot_parts(slot).crop.borrow()).filter(|r| {
+            r.x >= 0
+                && r.y >= 0
+                && r.x.saturating_add(r.w) <= pixels.width
+                && r.y.saturating_add(r.h) <= pixels.height
+        });
+        let dialog = CropDialog::new(&texture, self.screen_ratio(), initial);
+        let this = self.downgrade();
+        dialog.connect_cropped(move |_, rect| {
+            if let Some(this) = this.upgrade() {
+                this.apply_crop(slot, &path, &pixels, &texture, rect);
+            }
+        });
+        dialog.present(Some(self));
+    }
+
+    /// Stores `rect` as the slot's crop and previews it. A rect covering the
+    /// whole image clears the crop instead.
+    fn apply_crop(
+        &self,
+        slot: Slot,
+        path: &Path,
+        pixels: &Pixels,
+        full: &gdk::Texture,
+        rect: Rect,
+    ) {
+        let parts = self.slot_parts(slot);
+        if parts.path.borrow().as_deref() != Some(path) {
+            return;
+        }
+        let name = file_name(path);
+        let whole = Rect {
+            x: 0,
+            y: 0,
+            w: pixels.width,
+            h: pixels.height,
+        };
+        if rect == whole {
+            parts.crop.take();
+            let chip = format!("{name} · {}×{}", whole.w, whole.h);
+            self.show_preview(slot, full, &chip);
+            return;
+        }
+        let pixels = pixels.clone();
+        let path = path.to_path_buf();
+        let this = self.clone();
+        glib::spawn_future_local(async move {
+            let cropped = gio::spawn_blocking(move || {
+                crop::crop_pixbuf(&pixels.pixbuf(), rect)
+                    .map(|p| Pixels::from_pixbuf(&p).texture())
+                    .map_err(|e| e.to_string())
+            })
+            .await;
+            let parts = this.slot_parts(slot);
+            if parts.path.borrow().as_ref() != Some(&path) {
+                return;
+            }
+            match cropped {
+                Ok(Ok(texture)) => {
+                    *parts.crop.borrow_mut() = Some(rect);
+                    let chip = format!("{name} · {}×{} (cropped)", rect.w, rect.h);
+                    this.show_preview(slot, &texture, &chip);
+                }
+                Ok(Err(message)) => this.toast(&message),
+                Err(_) => this.toast(&format!("Couldn't crop {name}")),
+            }
+        });
+    }
+
+    /// The aspect ratio of the monitor showing the dialog, else of the first
+    /// monitor, else [`DEFAULT_RATIO`].
+    fn screen_ratio(&self) -> Ratio {
+        let display = self.display();
+        let monitor = self
+            .root()
+            .and_then(|root| root.surface())
+            .and_then(|surface| display.monitor_at_surface(&surface))
+            .or_else(|| display.monitors().item(0).and_downcast::<gdk::Monitor>());
+        monitor
+            .and_then(|monitor| {
+                let geometry = monitor.geometry();
+                let w = u32::try_from(geometry.width()).ok().filter(|&w| w > 0)?;
+                let h = u32::try_from(geometry.height()).ok().filter(|&h| h > 0)?;
+                Some((w, h))
+            })
+            .unwrap_or(DEFAULT_RATIO)
+    }
+
+    fn update_crop_sensitivity(&self, slot: Slot) {
+        let parts = self.slot_parts(slot);
+        parts
+            .crop_button
+            .set_sensitive(!self.imp().adding.get() && parts.path.borrow().is_some());
     }
 
     fn add_pair(&self) {
@@ -348,17 +509,22 @@ impl NewPairDialog {
         }
         let show = imp.show_row.is_active();
         let apply = imp.apply_row.is_active();
+        let light_crop = *imp.light_crop.borrow();
+        let dark_crop = *imp.dark_crop.borrow();
         imp.adding.set(true);
         imp.add_button.set_sensitive(false);
+        self.update_crop_sensitivity(Slot::Light);
+        self.update_crop_sensitivity(Slot::Dark);
         let this = self.clone();
         glib::spawn_future_local(async move {
             let root = super::paths::library_root();
             let worker_root = root.clone();
             let toast_name = name.clone();
             let added = gio::spawn_blocking(move || {
-                let library = Library::open(worker_root)?
+                let library = Library::open(worker_root)
+                    .map_err(|e| e.to_string())?
                     .with_gnome_properties(super::paths::gnome_properties_dir());
-                let pair = library.add(&name, &light, &dark)?;
+                let pair = add_cropped(&library, &name, (&light, light_crop), (&dark, dark_crop))?;
                 let id = pair.id().to_owned();
                 let hide_error = if show {
                     None
@@ -368,21 +534,17 @@ impl NewPairDialog {
                         .err()
                         .map(|e| e.to_string())
                 };
-                Ok::<_, duality::core::library::LibraryError>((id, hide_error))
+                Ok::<_, String>((id, hide_error))
             })
             .await;
             let (id, hide_error) = match added {
                 Ok(Ok(added)) => added,
                 Ok(Err(err)) => {
-                    this.toast(&err.to_string());
-                    this.imp().adding.set(false);
-                    this.update_add_sensitivity();
+                    this.add_failed(&err);
                     return;
                 }
                 Err(_) => {
-                    this.toast("Adding the pair failed unexpectedly");
-                    this.imp().adding.set(false);
-                    this.update_add_sensitivity();
+                    this.add_failed("Adding the pair failed unexpectedly");
                     return;
                 }
             };
@@ -412,6 +574,15 @@ impl NewPairDialog {
         });
     }
 
+    /// Reports a failed add and lets the user try again.
+    fn add_failed(&self, message: &str) {
+        self.toast(message);
+        self.imp().adding.set(false);
+        self.update_add_sensitivity();
+        self.update_crop_sensitivity(Slot::Light);
+        self.update_crop_sensitivity(Slot::Dark);
+    }
+
     fn update_add_sensitivity(&self) {
         let imp = self.imp();
         imp.add_button.set_sensitive(
@@ -421,4 +592,120 @@ impl NewPairDialog {
                 && !imp.name_row.text().trim().is_empty(),
         );
     }
+}
+
+/// The widgets and state of one image slot.
+struct SlotParts<'a> {
+    picture: &'a gtk::Picture,
+    placeholder: &'a gtk::Box,
+    chip: &'a gtk::Label,
+    button: &'a gtk::Button,
+    crop_button: &'a gtk::Button,
+    path: &'a RefCell<Option<PathBuf>>,
+    crop: &'a RefCell<Option<Rect>>,
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+}
+
+/// Decoded 8-bit RGB(A) pixels. Unlike a `Pixbuf`, they can cross threads.
+#[derive(Clone)]
+struct Pixels {
+    bytes: glib::Bytes,
+    width: i32,
+    height: i32,
+    rowstride: i32,
+    has_alpha: bool,
+}
+
+impl Pixels {
+    /// Decodes `path` with its embedded orientation applied.
+    fn load(path: &Path) -> Result<Self, crop::CropError> {
+        Ok(Self::from_pixbuf(&crop::load_oriented(path)?))
+    }
+
+    fn from_pixbuf(pixbuf: &gdk_pixbuf::Pixbuf) -> Self {
+        Self {
+            bytes: pixbuf.read_pixel_bytes(),
+            width: pixbuf.width(),
+            height: pixbuf.height(),
+            rowstride: pixbuf.rowstride(),
+            has_alpha: pixbuf.has_alpha(),
+        }
+    }
+
+    fn size(&self) -> (i32, i32) {
+        (self.width, self.height)
+    }
+
+    /// A pixbuf sharing these pixels.
+    fn pixbuf(&self) -> gdk_pixbuf::Pixbuf {
+        gdk_pixbuf::Pixbuf::from_bytes(
+            &self.bytes,
+            gdk_pixbuf::Colorspace::Rgb,
+            self.has_alpha,
+            8,
+            self.width,
+            self.height,
+            self.rowstride,
+        )
+    }
+
+    /// A texture sharing these pixels. Built here rather than with the
+    /// deprecated `gdk::Texture::for_pixbuf`.
+    fn texture(&self) -> gdk::Texture {
+        let format = if self.has_alpha {
+            gdk::MemoryFormat::R8g8b8a8
+        } else {
+            gdk::MemoryFormat::R8g8b8
+        };
+        gdk::MemoryTexture::new(
+            self.width,
+            self.height,
+            format,
+            &self.bytes,
+            usize::try_from(self.rowstride).unwrap_or_default(),
+        )
+        .upcast()
+    }
+}
+
+/// Adds the pair, first baking any crop into a copy in a temporary folder.
+///
+/// With no crop this is exactly `Library::add`. The temporary folder is
+/// removed whatever the outcome.
+fn add_cropped(
+    library: &Library,
+    name: &str,
+    light: (&Path, Option<Rect>),
+    dark: (&Path, Option<Rect>),
+) -> Result<Pair, String> {
+    if light.1.is_none() && dark.1.is_none() {
+        return library
+            .add(name, light.0, dark.0)
+            .map_err(|e| e.to_string());
+    }
+    let template = glib::tmp_dir().join("duality-crop-XXXXXX");
+    let tmp = glib::mkdtemp(&template).ok_or_else(|| {
+        format!(
+            "Couldn't create a temporary folder in {}",
+            glib::tmp_dir().display()
+        )
+    })?;
+    let result = (|| {
+        let source = |(path, crop): (&Path, Option<Rect>), sub: &str| match crop {
+            Some(rect) => crop::crop_to_file(path, rect, &tmp.join(sub)).map_err(|e| e.to_string()),
+            None => Ok(path.to_path_buf()),
+        };
+        // Separate subfolders: the two files may share a name.
+        let light_src = source(light, "light")?;
+        let dark_src = source(dark, "dark")?;
+        library
+            .add(name, &light_src, &dark_src)
+            .map_err(|e| e.to_string())
+    })();
+    let _ = std::fs::remove_dir_all(&tmp);
+    result
 }

@@ -112,10 +112,22 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkButton" id="light_button">
-                            <property name="label" translatable="yes">Choose…</property>
+                          <object class="GtkBox">
+                            <property name="spacing">6</property>
                             <property name="halign">center</property>
-                            <signal name="clicked" handler="on_choose_light" swapped="yes"/>
+                            <child>
+                              <object class="GtkButton" id="light_button">
+                                <property name="label" translatable="yes">Choose…</property>
+                                <signal name="clicked" handler="on_choose_light" swapped="yes"/>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="light_crop_button">
+                                <property name="label" translatable="yes">Crop…</property>
+                                <property name="sensitive">False</property>
+                                <signal name="clicked" handler="on_crop_light" swapped="yes"/>
+                              </object>
+                            </child>
                           </object>
                         </child>
                       </object>
@@ -180,10 +192,22 @@
                           </object>
                         </child>
                         <child>
-                          <object class="GtkButton" id="dark_button">
-                            <property name="label" translatable="yes">Choose…</property>
+                          <object class="GtkBox">
+                            <property name="spacing">6</property>
                             <property name="halign">center</property>
-                            <signal name="clicked" handler="on_choose_dark" swapped="yes"/>
+                            <child>
+                              <object class="GtkButton" id="dark_button">
+                                <property name="label" translatable="yes">Choose…</property>
+                                <signal name="clicked" handler="on_choose_dark" swapped="yes"/>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkButton" id="dark_crop_button">
+                                <property name="label" translatable="yes">Crop…</property>
+                                <property name="sensitive">False</property>
+                                <signal name="clicked" handler="on_crop_dark" swapped="yes"/>
+                              </object>
+                            </child>
                           </object>
                         </child>
                       </object>
