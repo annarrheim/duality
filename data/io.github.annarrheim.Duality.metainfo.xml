@@ -7,7 +7,7 @@
   <summary>Light and dark wallpaper pairs that follow the system style</summary>
   <description>
     <p>Duality lets you pick two images from disk, save them as a light and dark wallpaper pair, and apply the pair. GNOME then switches between the light and dark wallpaper by itself, following the system style.</p>
-    <p>Saved pairs can be listed in Settings › Appearance. Images can also be added by drag and drop from Files.</p>
+    <p>Saved pairs can be listed in Settings › Appearance. Images can also be added by drag and drop from Files, and cropped to your screen's ratio before they are saved.</p>
   </description>
   <developer id="io.github.annarrheim">
     <name>Anler Hernández Peral</name>

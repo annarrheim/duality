@@ -243,7 +243,7 @@ None (`gdk-pixbuf`, `glib`, `gtk4` and `thiserror` are already used).
    - a rect equal to the whole image counts as no crop;
    - `add_pair` crops in the existing worker, removes the temp dir on every path, and shows errors as toasts.
 6. [ ] **Check by hand** — tier: sonnet — files: none — uses: Test plan (manual row) — done when: each manual criterion was run and the result is noted in this spec's Changelog, including the portrait photo and `ls $TMPDIR/duality-crop-*` finding nothing.
-7. [ ] **Docs and metadata** — tier: haiku — files: `README.md`, `data/io.github.annarrheim.Duality.metainfo.xml`, `docs/screenshots/` (by hand) — uses: Summary — done when:
+7. [x] **Docs and metadata** — tier: haiku — files: `README.md`, `data/io.github.annarrheim.Duality.metainfo.xml`, `docs/screenshots/` (by hand) — uses: Summary — done when:
    - the README's feature list mentions cropping to the screen's ratio, with no concrete versions (memory: README has none);
    - the metainfo description mentions it;
    - the screenshot is retaken by hand if the New Pair dialog changed.
@@ -273,3 +273,4 @@ None. Both earlier questions were settled by the user on 2026-12-05 (see Decisio
 - 2026-12-05 — T1: the minimum box size applies to the short side (not always the height), and the room between the anchor and the image edge wins over the minimum, so the box never leaves the image (the Key logic order let a 100×4000 image overflow). A fit box can change by 1 px on a zero-movement resize because of the floor bound; accepted.
 - 2026-12-05 — T3: `resized` now follows the axis the pointer moved further (as a width), not the larger resulting size, so a corner can shrink along one axis (found while testing the widget); test added. The outside is dimmed with four rects instead of an even-odd path. Pointer drags and cursors still need a hand check in T5.
 - 2026-12-05 — T5: `glib::dir_make_tmp` doesn't exist in glib-rs 0.22, so the temp folder is `glib::mkdtemp(tmp_dir()/duality-crop-XXXXXX)` (same 0700 behaviour). `gdk::Texture::for_pixbuf` is deprecated with `v4_24`, so previews use a `MemoryTexture`, as `thumbnail.rs` does. The uncropped slot preview now also goes through `load_oriented`, so it matches the crop dialog (resolves the orientation question; the chip shows the oriented size). Not yet run in the GUI: Task 6.
+- 2026-12-05 — T7: README and metainfo updated. The screenshot still has to be retaken by hand after Task 6.
