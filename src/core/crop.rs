@@ -506,6 +506,49 @@ mod tests {
     }
 
     #[test]
+    fn replace_with_cropped_file_leaves_no_tmp_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let light_src = two_colour(dir.path(), "holiday.jpg", "jpeg", 64, 36);
+        let dark_src = two_colour(dir.path(), "night.png", "png", 40, 20);
+        let lib = crate::core::library::Library::open(dir.path().join("lib")).unwrap();
+        let pair = lib.add("Holiday", &light_src, &dark_src).unwrap();
+        let stored = pair.dir.join(&pair.manifest.dark.file);
+
+        // The UI's flow: crop into a temp folder, replace, remove the folder.
+        let tmp = dir.path().join("duality-crop-test");
+        std::fs::create_dir(&tmp).unwrap();
+        let cropped = crop_to_file_as(&stored, rect(0, 0, 20, 10), &tmp, "night").unwrap();
+        let after = lib
+            .replace_image(pair.id(), crate::core::library::Variant::Dark, &cropped)
+            .unwrap();
+        // The crop is the only thing in the temp folder, so removing it cleans all.
+        let in_tmp: Vec<_> = std::fs::read_dir(&tmp).unwrap().collect();
+        assert_eq!(in_tmp.len(), 1);
+        std::fs::remove_dir_all(&tmp).unwrap();
+
+        // The pair folder holds just the manifest and the two images.
+        let mut names: Vec<_> = std::fs::read_dir(&after.dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        let mut expected = vec![
+            "manifest.json".to_owned(),
+            after.manifest.light.file.clone(),
+            after.manifest.dark.file.clone(),
+        ];
+        expected.sort();
+        assert_eq!(names, expected);
+        // No staging folders are left beside the pairs.
+        let hidden: Vec<_> = std::fs::read_dir(lib.pairs_dir())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with('.'))
+            .collect();
+        assert!(hidden.is_empty(), "{hidden:?}");
+    }
+
+    #[test]
     fn fit_rect_wide_image_limits_height() {
         let r = fit_rect((4000, 1000), (16, 9));
         assert_eq!(

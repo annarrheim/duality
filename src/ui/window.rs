@@ -1,15 +1,20 @@
 //! The main application window.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 
+use duality::core::crop::{self, Rect};
 use duality::core::images;
-use duality::core::library::{Library, LibraryError, Pair, Variant};
+use duality::core::library::{ImageEntry, Library, LibraryError, Pair, Variant};
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
+use super::crop_dialog::CropDialog;
+use super::crop_support::{Pixels, screen_ratio};
 use super::mini_desktop::MiniDesktop;
 use super::new_pair_dialog::NewPairDialog;
 use super::pair_card::PairCard;
@@ -63,6 +68,10 @@ mod imp {
         #[template_child]
         pub replace_dark_row: TemplateChild<adw::ActionRow>,
         #[template_child]
+        pub crop_light_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub crop_dark_button: TemplateChild<gtk::Button>,
+        #[template_child]
         pub apply_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub apply_icon: TemplateChild<gtk::Image>,
@@ -81,7 +90,7 @@ mod imp {
         pub updating_pane: Cell<bool>,
         pub snap_alert_shown: Cell<bool>,
         pub editing_object: RefCell<Option<PairObject>>,
-        /// Ids of pairs with a replace running.
+        /// Ids of pairs with a replace running, or a crop being decoded or chosen.
         pub replacing: RefCell<HashSet<String>>,
         /// The New Pair dialog this window has open, if any.
         pub new_pair_dialog: RefCell<glib::WeakRef<NewPairDialog>>,
@@ -109,6 +118,8 @@ mod imp {
                 settings_row: TemplateChild::default(),
                 replace_light_row: TemplateChild::default(),
                 replace_dark_row: TemplateChild::default(),
+                crop_light_button: TemplateChild::default(),
+                crop_dark_button: TemplateChild::default(),
                 apply_button: TemplateChild::default(),
                 apply_icon: TemplateChild::default(),
                 apply_label: TemplateChild::default(),
@@ -158,6 +169,16 @@ mod imp {
         #[template_callback]
         fn on_delete(&self) {
             self.obj().delete_selected();
+        }
+
+        #[template_callback]
+        fn on_crop_light(&self) {
+            self.obj().crop_selected(Variant::Light);
+        }
+
+        #[template_callback]
+        fn on_crop_dark(&self) {
+            self.obj().crop_selected(Variant::Dark);
         }
     }
 
@@ -340,6 +361,56 @@ glib::wrapper! {
         @extends adw::ApplicationWindow, gtk::ApplicationWindow, gtk::Window, gtk::Widget,
         @implements gio::ActionGroup, gio::ActionMap, gtk::Accessible, gtk::Buildable,
             gtk::ConstraintTarget, gtk::Native, gtk::Root, gtk::ShortcutManager;
+}
+
+/// Where the new image of a replace comes from.
+enum ReplaceSource {
+    /// A file the user chose.
+    File(PathBuf),
+    /// A crop of the stored image, in its oriented pixels.
+    Crop(Rect),
+}
+
+/// The stored image entry of `variant`.
+fn image_entry(pair: &Pair, variant: Variant) -> &ImageEntry {
+    match variant {
+        Variant::Light => &pair.manifest.light,
+        Variant::Dark => &pair.manifest.dark,
+    }
+}
+
+/// Replaces the stored image of `variant` with its crop to `rect`, keeping
+/// the stem of its original name. The temporary folder is always removed.
+fn replace_cropped(
+    library: &Library,
+    id: &str,
+    variant: Variant,
+    rect: Rect,
+) -> Result<Pair, String> {
+    let pair = library.get(id).map_err(|e| e.to_string())?;
+    let entry = image_entry(&pair, variant);
+    let stored = pair.dir.join(&entry.file);
+    let stem = Path::new(&entry.original_name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| variant.as_str().to_owned());
+    let template = glib::tmp_dir().join("duality-crop-XXXXXX");
+    let tmp = glib::mkdtemp(&template).ok_or_else(|| {
+        format!(
+            "Couldn't create a temporary folder in {}",
+            glib::tmp_dir().display()
+        )
+    })?;
+    let result = crop::crop_to_file_as(&stored, rect, &tmp, &stem)
+        .map_err(|e| e.to_string())
+        .and_then(|cropped| {
+            library
+                .replace_image(id, variant, &cropped)
+                .map_err(|e| e.to_string())
+        });
+    let _ = std::fs::remove_dir_all(&tmp);
+    result
 }
 
 /// The (light, dark) wallpaper paths GNOME currently uses.
@@ -635,6 +706,21 @@ impl DualityWindow {
         let idle = !imp.replacing.borrow().contains(id);
         imp.replace_light_row.set_sensitive(idle);
         imp.replace_dark_row.set_sensitive(idle);
+        imp.crop_light_button.set_sensitive(idle);
+        imp.crop_dark_button.set_sensitive(idle);
+    }
+
+    /// Marks the pair `id` as busy or idle and refreshes the rows if it is shown.
+    fn set_replacing(&self, id: &str, busy: bool) {
+        let imp = self.imp();
+        if busy {
+            imp.replacing.borrow_mut().insert(id.to_owned());
+        } else {
+            imp.replacing.borrow_mut().remove(id);
+        }
+        if self.selected_pair().is_some_and(|pair| pair.id() == id) {
+            self.update_replace_rows(id);
+        }
     }
 
     fn commit_rename(&self) {
@@ -728,11 +814,98 @@ impl DualityWindow {
                 window.toast("Only local files are supported");
                 return;
             };
-            window.run_replace(&object, variant, path).await;
+            window
+                .run_replace(&object, variant, ReplaceSource::File(path))
+                .await;
         });
     }
 
-    async fn run_replace(&self, object: &PairObject, variant: Variant, path: PathBuf) {
+    /// Decodes the selected pair's stored image off the main thread, then
+    /// opens the crop dialog on it. The pair stays busy until the dialog
+    /// closes without a crop, or the crop's replace ends.
+    fn crop_selected(&self, variant: Variant) {
+        let Some(object) = self.selected_pair() else {
+            return;
+        };
+        let id = object.id();
+        if self.imp().replacing.borrow().contains(&id) {
+            return;
+        }
+        let pair = object.pair();
+        let entry = image_entry(&pair, variant);
+        let path = pair.dir.join(&entry.file);
+        let name = entry.original_name.clone();
+        if !path.is_file() {
+            self.toast(&format!("{name} is missing"));
+            return;
+        }
+        // Busy while decoding, so a double click opens one dialog.
+        self.set_replacing(&id, true);
+        let window = self.clone();
+        glib::spawn_future_local(async move {
+            let decoded = gio::spawn_blocking(move || {
+                let pixels = Pixels::load(&path).ok()?;
+                let texture = pixels.texture();
+                Some((pixels.size(), texture))
+            })
+            .await;
+            let Ok(Some((size, texture))) = decoded else {
+                window.set_replacing(&id, false);
+                window.toast(&format!("Couldn't open {name}"));
+                return;
+            };
+            window.open_crop_dialog(&object, variant, size, &texture);
+        });
+    }
+
+    /// Opens the crop dialog for `object`'s `variant`, already marked busy.
+    fn open_crop_dialog(
+        &self,
+        object: &PairObject,
+        variant: Variant,
+        (width, height): (i32, i32),
+        texture: &gdk::Texture,
+    ) {
+        let dialog = CropDialog::new(texture, screen_ratio(self), None);
+        let whole = Rect {
+            x: 0,
+            y: 0,
+            w: width,
+            h: height,
+        };
+        // Set once the replace owns the busy mark, so closing doesn't clear it.
+        let handed_off = Rc::new(Cell::new(false));
+        let window = self.downgrade();
+        let target = object.clone();
+        let handed = handed_off.clone();
+        dialog.connect_cropped(move |_, rect| {
+            if rect == whole {
+                return; // Nothing to crop.
+            }
+            let Some(window) = window.upgrade() else {
+                return;
+            };
+            handed.set(true);
+            let object = target.clone();
+            glib::spawn_future_local(async move {
+                window
+                    .run_replace(&object, variant, ReplaceSource::Crop(rect))
+                    .await;
+            });
+        });
+        let window = self.downgrade();
+        let id = object.id();
+        dialog.connect_closed(move |_| {
+            if !handed_off.get()
+                && let Some(window) = window.upgrade()
+            {
+                window.set_replacing(&id, false);
+            }
+        });
+        dialog.present(Some(self));
+    }
+
+    async fn run_replace(&self, object: &PairObject, variant: Variant, source: ReplaceSource) {
         let imp = self.imp();
         let id = object.id();
         let was_applied = object.applied();
@@ -741,11 +914,16 @@ impl DualityWindow {
             self.update_replace_rows(&id);
         }
         let job_id = id.clone();
-        let result = gio::spawn_blocking(move || {
-            images::check(&path).map_err(|err| err.to_string())?;
-            open_library()
-                .and_then(|library| library.replace_image(&job_id, variant, &path))
+        let result = gio::spawn_blocking(move || match source {
+            ReplaceSource::File(path) => {
+                images::check(&path).map_err(|err| err.to_string())?;
+                open_library()
+                    .and_then(|library| library.replace_image(&job_id, variant, &path))
+                    .map_err(|err| err.to_string())
+            }
+            ReplaceSource::Crop(rect) => open_library()
                 .map_err(|err| err.to_string())
+                .and_then(|library| replace_cropped(&library, &job_id, variant, rect)),
         })
         .await
         .unwrap_or_else(|_| Err("Replacing the image failed".to_owned()));

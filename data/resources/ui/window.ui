@@ -156,6 +156,20 @@
                                 <property name="title" translatable="yes">Replace light image…</property>
                                 <property name="activatable">True</property>
                                 <child type="suffix">
+                                  <object class="GtkButton" id="crop_light_button">
+                                    <property name="icon-name">edit-cut-symbolic</property>
+                                    <property name="valign">center</property>
+                                    <property name="tooltip-text" translatable="yes">Crop light image…</property>
+                                    <signal name="clicked" handler="on_crop_light" swapped="yes"/>
+                                    <style>
+                                      <class name="flat"/>
+                                    </style>
+                                    <accessibility>
+                                      <property name="label" translatable="yes">Crop light image…</property>
+                                    </accessibility>
+                                  </object>
+                                </child>
+                                <child type="suffix">
                                   <object class="GtkImage">
                                     <property name="icon-name">document-open-symbolic</property>
                                   </object>
@@ -166,6 +180,20 @@
                               <object class="AdwActionRow" id="replace_dark_row">
                                 <property name="title" translatable="yes">Replace dark image…</property>
                                 <property name="activatable">True</property>
+                                <child type="suffix">
+                                  <object class="GtkButton" id="crop_dark_button">
+                                    <property name="icon-name">edit-cut-symbolic</property>
+                                    <property name="valign">center</property>
+                                    <property name="tooltip-text" translatable="yes">Crop dark image…</property>
+                                    <signal name="clicked" handler="on_crop_dark" swapped="yes"/>
+                                    <style>
+                                      <class name="flat"/>
+                                    </style>
+                                    <accessibility>
+                                      <property name="label" translatable="yes">Crop dark image…</property>
+                                    </accessibility>
+                                  </object>
+                                </child>
                                 <child type="suffix">
                                   <object class="GtkImage">
                                     <property name="icon-name">document-open-symbolic</property>
