@@ -315,7 +315,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Release:** ships as v2.0.0 (user decision, 2026-12-05)
 
 ### S18 — Crop existing pairs
-- **Kind:** feature · **Milestone:** M6 · **Status:** specced · **Spec:** [18-crop-existing-pairs.md](specs/18-crop-existing-pairs.md)
+- **Kind:** feature · **Milestone:** M6 · **Status:** in-progress · **Spec:** [18-crop-existing-pairs.md](specs/18-crop-existing-pairs.md)
 - **Goal:** The details pane's replace rows get a crop icon button that crops a saved pair's light or dark image and replaces it with the cropped copy.
 - **Scope:**
   - In: a crop button before the replace icon in each row, reuse of the S17 crop dialog and `Library::replace_image`, keeping the image's original name, a re-apply when the pair is applied, README

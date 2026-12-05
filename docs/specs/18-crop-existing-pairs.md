@@ -132,8 +132,9 @@ None.
 - A warning about cumulative JPEG loss → not planned
 
 ## Open questions
-- **Release version:** S17 plans a bump to v2.0.0 (its Task 8). Should S18 ship in the same release? Proposed: yes. Hold S17's Task 8 until S18 is done, so crop on new and saved pairs is one 2.0.0.
+- **Release version:** settled (user, 2026-12-05): S18 is built on the S17 branch and ships with it as v2.0.0. S17's Task 8 waits until S18 is done.
 - Does Adwaita ship `image-crop-symbolic`? Check with `gtk4-icon-browser` in Task 3; the fallback is `edit-cut-symbolic`.
 
 ## Changelog
 - 2026-12-05 — created.
+- 2026-12-05 — implementation started on the `step/17-crop-in-new-pair` branch; release version settled (see Open questions).
