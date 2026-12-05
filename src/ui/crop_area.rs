@@ -167,8 +167,6 @@ glib::wrapper! {
         @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 
-// Task 4 (`CropDialog`) is the first user of this widget.
-#[allow(dead_code)]
 impl CropArea {
     pub fn new(texture: &gdk::Texture, ratio: Ratio, initial: Option<Rect>) -> Self {
         let obj: Self = glib::Object::new();

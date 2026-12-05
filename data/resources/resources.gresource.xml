@@ -3,6 +3,7 @@
   <gresource prefix="/io/github/annarrheim/Duality/">
     <file compressed="true" preprocess="xml-stripblanks">ui/window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/new-pair-dialog.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks">ui/crop-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/pair-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">ui/mini-desktop.ui</file>
     <file>style.css</file>
