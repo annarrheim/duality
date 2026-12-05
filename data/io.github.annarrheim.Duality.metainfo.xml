@@ -85,5 +85,9 @@
       <image>https://raw.githubusercontent.com/annarrheim/duality/main/docs/screenshots/new-pair-add.png</image>
       <caption>Creating a new pair</caption>
     </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/annarrheim/duality/main/docs/screenshots/crop.png</image>
+      <caption>Cropping an image to your screen's ratio</caption>
+    </screenshot>
   </screenshots>
 </component>

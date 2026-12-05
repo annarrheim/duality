@@ -22,6 +22,8 @@ Pick two images from disk, save them as a pair, and apply it. GNOME Shell then s
 
 ![New Pair dialog in dark style](docs/screenshots/new-pair-add.png)
 
+![Crop dialog with a box at the screen's aspect ratio](docs/screenshots/crop.png)
+
 ### Keyboard shortcuts
 
 | Shortcut | Action |
