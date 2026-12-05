@@ -2,6 +2,7 @@
 
 mod crop_area;
 mod crop_dialog;
+mod crop_support;
 mod dnd;
 mod mini_desktop;
 mod new_pair_dialog;

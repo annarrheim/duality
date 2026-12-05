@@ -2,16 +2,17 @@
 
 use adw::prelude::*;
 use adw::subclass::prelude::ObjectSubclassIsExt;
-use gtk::{gdk, gdk_pixbuf, gio, glib};
+use gtk::{gdk, gio, glib};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use duality::core::crop::{self, DEFAULT_RATIO, Ratio, Rect};
+use duality::core::crop::{self, Rect};
 use duality::core::images;
 use duality::core::library::{Library, Pair};
 use duality::core::wallpaper::GSettingsBackend;
 
 use super::crop_dialog::CropDialog;
+use super::crop_support::{Pixels, screen_ratio};
 use super::window::DualityWindow;
 
 #[derive(Debug, Clone, Copy)]
@@ -406,7 +407,7 @@ impl NewPairDialog {
                 && r.x.saturating_add(r.w) <= pixels.width
                 && r.y.saturating_add(r.h) <= pixels.height
         });
-        let dialog = CropDialog::new(&texture, self.screen_ratio(), initial);
+        let dialog = CropDialog::new(&texture, screen_ratio(self), initial);
         let this = self.downgrade();
         dialog.connect_cropped(move |_, rect| {
             if let Some(this) = this.upgrade() {
@@ -467,25 +468,6 @@ impl NewPairDialog {
                 Err(_) => this.toast(&format!("Couldn't crop {name}")),
             }
         });
-    }
-
-    /// The aspect ratio of the monitor showing the dialog, else of the first
-    /// monitor, else [`DEFAULT_RATIO`].
-    fn screen_ratio(&self) -> Ratio {
-        let display = self.display();
-        let monitor = self
-            .root()
-            .and_then(|root| root.surface())
-            .and_then(|surface| display.monitor_at_surface(&surface))
-            .or_else(|| display.monitors().item(0).and_downcast::<gdk::Monitor>());
-        monitor
-            .and_then(|monitor| {
-                let geometry = monitor.geometry();
-                let w = u32::try_from(geometry.width()).ok().filter(|&w| w > 0)?;
-                let h = u32::try_from(geometry.height()).ok().filter(|&h| h > 0)?;
-                Some((w, h))
-            })
-            .unwrap_or(DEFAULT_RATIO)
     }
 
     fn update_crop_sensitivity(&self, slot: Slot) {
@@ -608,68 +590,6 @@ struct SlotParts<'a> {
 fn file_name(path: &Path) -> String {
     path.file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-}
-
-/// Decoded 8-bit RGB(A) pixels. Unlike a `Pixbuf`, they can cross threads.
-#[derive(Clone)]
-struct Pixels {
-    bytes: glib::Bytes,
-    width: i32,
-    height: i32,
-    rowstride: i32,
-    has_alpha: bool,
-}
-
-impl Pixels {
-    /// Decodes `path` with its embedded orientation applied.
-    fn load(path: &Path) -> Result<Self, crop::CropError> {
-        Ok(Self::from_pixbuf(&crop::load_oriented(path)?))
-    }
-
-    fn from_pixbuf(pixbuf: &gdk_pixbuf::Pixbuf) -> Self {
-        Self {
-            bytes: pixbuf.read_pixel_bytes(),
-            width: pixbuf.width(),
-            height: pixbuf.height(),
-            rowstride: pixbuf.rowstride(),
-            has_alpha: pixbuf.has_alpha(),
-        }
-    }
-
-    fn size(&self) -> (i32, i32) {
-        (self.width, self.height)
-    }
-
-    /// A pixbuf sharing these pixels.
-    fn pixbuf(&self) -> gdk_pixbuf::Pixbuf {
-        gdk_pixbuf::Pixbuf::from_bytes(
-            &self.bytes,
-            gdk_pixbuf::Colorspace::Rgb,
-            self.has_alpha,
-            8,
-            self.width,
-            self.height,
-            self.rowstride,
-        )
-    }
-
-    /// A texture sharing these pixels. Built here rather than with the
-    /// deprecated `gdk::Texture::for_pixbuf`.
-    fn texture(&self) -> gdk::Texture {
-        let format = if self.has_alpha {
-            gdk::MemoryFormat::R8g8b8a8
-        } else {
-            gdk::MemoryFormat::R8g8b8
-        };
-        gdk::MemoryTexture::new(
-            self.width,
-            self.height,
-            format,
-            &self.bytes,
-            usize::try_from(self.rowstride).unwrap_or_default(),
-        )
-        .upcast()
-    }
 }
 
 /// Adds the pair, first baking any crop into a copy in a temporary folder.
