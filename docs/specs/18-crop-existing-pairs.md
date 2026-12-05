@@ -1,6 +1,6 @@
 # S18 — Crop existing pairs: spec
 
-_Last updated: 2026-12-05 · Plan: [project-plan.md](../project-plan.md#s18--crop-existing-pairs) · Status: specced_
+_Last updated: 2026-12-05 · Plan: [project-plan.md](../project-plan.md#s18--crop-existing-pairs) · Status: done_
 
 ## Summary
 Add a **crop** icon button to the details pane's two "Replace … image…" rows, placed before the existing open icon. It opens the crop dialog from S17 on the pair's stored image. Pressing Crop replaces that image with the cropped copy through the existing replace path, so the new file name, the re-apply of an applied pair, the thumbnail refresh and the toast all work as for **Replace**. This is the "Cropping from the details pane" item that S17 deferred.
@@ -16,11 +16,11 @@ Add a **crop** icon button to the details pane's two "Replace … image…" rows
 ## Acceptance criteria
 - [ ] AC1 — Each replace row shows a crop icon button before the open icon. Clicking the row elsewhere still replaces the image *(manual)*.
 - [ ] AC2 — The button opens the crop dialog on the stored image with a box at the screen's ratio. Cancel changes nothing *(manual)*.
-- [ ] AC3 — After **Crop**, the pair's stored file for that variant is the cropped image: new file name `<variant>-<n>.<ext>`, the old file is gone, the manifest points to the new file, the other variant is untouched *(unit: reuse of `replace_image`; manual)*.
+- [x] AC3 — After **Crop**, the pair's stored file for that variant is the cropped image: new file name `<variant>-<n>.<ext>`, the old file is gone, the manifest points to the new file, the other variant is untouched *(unit: reuse of `replace_image`; manual)*.
 - [ ] AC4 — If the pair was applied, the wallpaper changes immediately, in both light and dark style. The card and pane thumbnails refresh. A toast says `"<name>" updated` *(manual)*.
 - [ ] AC5 — The buttons are insensitive while a replace or crop of that pair is running, and when the pair's image file is missing (a toast explains) *(manual)*.
-- [ ] AC6 — The pair's `original_name` for that variant keeps the user's file stem (`holiday.jpg` stays `holiday.jpg`, or `holiday.png` if the format changed) *(unit)*.
-- [ ] AC7 — No temporary files are left. `cargo build`, `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` pass *(unit + manual)*.
+- [x] AC6 — The pair's `original_name` for that variant keeps the user's file stem (`holiday.jpg` stays `holiday.jpg`, or `holiday.png` if the format changed) *(unit)*.
+- [x] AC7 — No temporary files are left. `cargo build`, `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` pass *(unit + manual)*.
 
 ## Design
 

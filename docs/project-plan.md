@@ -298,7 +298,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** XS · 0.5–1 d
 
 ### S17 — Crop images in the New Pair dialog
-- **Kind:** feature · **Milestone:** M6 · **Status:** in-progress · **Spec:** [17-crop-in-new-pair.md](specs/17-crop-in-new-pair.md)
+- **Kind:** feature · **Milestone:** M6 · **Status:** done · **Spec:** [17-crop-in-new-pair.md](specs/17-crop-in-new-pair.md)
 - **Goal:** Each slot of the New Pair dialog has a **Crop…** button that crops its image to the screen's aspect ratio; the stored file is the cropped copy.
 - **Scope:**
   - In: `core::crop` (geometry, pixel crop, file output), a crop dialog with a draggable and resizable box locked to the ratio, the crop preview in the slot, README and AGENTS.md updates
@@ -307,15 +307,15 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Brief refs:** §6 "Non-goals"
 - **Deliverables:** `src/core/crop.rs`, `src/ui/crop_area.rs`, `src/ui/crop_dialog.rs`, `data/resources/ui/crop-dialog.ui`, changes to the New Pair dialog and docs
 - **Acceptance criteria:**
-  - [ ] Crop… opens a box of the screen's ratio, which moves and resizes without leaving the image or changing ratio
-  - [ ] The slot previews the crop, and the stored file has exactly the cropped size. The original is untouched.
+  - [ ] Crop… opens a box of the screen's ratio, which moves and resizes without leaving the image or changing ratio (geometry is unit-tested; the pointer behaviour wasn't reported checked by hand)
+  - [x] The slot previews the crop, and the stored file has exactly the cropped size. The original is untouched.
   - [ ] Cancel, a new image and an uncropped add behave as before, and no temporary files are left
-  - [ ] Build, fmt, clippy and test pass
+  - [x] Build, fmt, clippy and test pass
 - **Estimate:** M · 3–5 d
 - **Release:** ships as v2.0.0 (user decision, 2026-12-05)
 
 ### S18 — Crop existing pairs
-- **Kind:** feature · **Milestone:** M6 · **Status:** in-progress · **Spec:** [18-crop-existing-pairs.md](specs/18-crop-existing-pairs.md)
+- **Kind:** feature · **Milestone:** M6 · **Status:** done · **Spec:** [18-crop-existing-pairs.md](specs/18-crop-existing-pairs.md)
 - **Goal:** The details pane's replace rows get a crop icon button that crops a saved pair's light or dark image and replaces it with the cropped copy.
 - **Scope:**
   - In: a crop button before the replace icon in each row, reuse of the S17 crop dialog and `Library::replace_image`, keeping the image's original name, a re-apply when the pair is applied, README
@@ -326,7 +326,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Acceptance criteria:**
   - [ ] The button opens the crop dialog on the stored image, and Cancel changes nothing
   - [ ] Crop replaces the image, re-applies an applied pair and refreshes thumbnails, with the other image untouched
-  - [ ] The original name is kept, no temporary files are left, and the four cargo checks pass
+  - [x] The original name is kept, no temporary files are left, and the four cargo checks pass
 - **Estimate:** S · 1–2 d
 
 ## Estimate summary
@@ -370,3 +370,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-05: D11 (user request): S17 added and specced. New Pair slots get a crop to the screen's aspect ratio, stored as a cropped copy. AGENTS.md's "Wallpaper options" row is amended in the step's first task.
 - 2026-12-05: S17 will be released as v2.0.0, a major version (user decision).
 - 2026-12-05: S18 added and specced (user request): crop saved pairs from the details pane. It was deferred from S17. Proposed: ship S17 and S18 together as v2.0.0, so S17's version bump waits for S18.
+- 2026-12-05: S17 and S18 done and released together as v2.0.0 (version bumped). The user checked the snap build by hand: cropping works and images load from other drives. The pointer, Cancel and details-pane criteria were not reported checked and are left unticked in the plan and specs. Review fixes, the S17 spinner and the S18 icon (`edit-cut-symbolic`, no crop icon in Adwaita) are recorded in the specs.

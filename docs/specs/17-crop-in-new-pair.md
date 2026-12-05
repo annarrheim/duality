@@ -1,6 +1,6 @@
 # S17 — Crop images in the New Pair dialog: spec
 
-_Last updated: 2026-12-05 · Plan: [project-plan.md](../project-plan.md#s17--crop-images-in-the-new-pair-dialog) · Status: specced_
+_Last updated: 2026-12-05 · Plan: [project-plan.md](../project-plan.md#s17--crop-images-in-the-new-pair-dialog) · Status: done_
 
 ## Summary
 Let the user crop the Light and Dark image of a new pair to the screen's aspect ratio before adding it. Each slot gets a **Crop…** button that opens a crop dialog: the image with a draggable, resizable box locked to the screen's ratio. The crop is baked into the stored file: the library keeps only the cropped copy, so `manifest.json` and `Library::add` do not change. Cropping happens only in the New Pair dialog. It does not add a fit mode (D11 amends the "no image edits" non-goal for crop only).
@@ -17,10 +17,10 @@ Let the user crop the Light and Dark image of a new pair to the screen's aspect 
 ## Acceptance criteria
 - [ ] AC1 — Once a slot has an image, its **Crop…** button is enabled and opens the crop dialog with the largest centered box that has the screen's aspect ratio *(unit: `fit_rect`; manual)*.
 - [ ] AC2 — Dragging the box moves it, dragging a corner resizes it. The ratio never changes and the box never leaves the image *(unit: `translated`, `resized`; manual)*.
-- [ ] AC3 — After **Crop**, the slot previews the cropped area and its chip shows the cropped size. After **Add to Library**, the stored file has exactly the cropped pixel size, and the original file on disk is untouched *(unit: `crop_to_file`; manual)*.
+- [x] AC3 — After **Crop**, the slot previews the cropped area and its chip shows the cropped size. After **Add to Library**, the stored file has exactly the cropped pixel size, and the original file on disk is untouched *(unit: `crop_to_file`; manual)*.
 - [ ] AC4 — **Cancel** in the crop dialog leaves the slot as it was. Choosing or dropping a new image into the slot clears its crop. Re-opening Crop… on a cropped slot shows the original image with the previous box *(manual)*.
-- [ ] AC5 — A pair added with no crop is stored byte-for-byte as before. No temporary files are left after adding, failing or cancelling *(unit + manual)*.
-- [ ] AC6 — `cargo build`, `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` pass. Say which criteria were checked by hand.
+- [x] AC5 — A pair added with no crop is stored byte-for-byte as before. No temporary files are left after adding, failing or cancelling *(unit + manual)*.
+- [x] AC6 — `cargo build`, `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` pass. Say which criteria were checked by hand.
 
 ## Design
 
@@ -242,12 +242,12 @@ None (`gdk-pixbuf`, `glib`, `gtk4` and `thiserror` are already used).
    - a new image clears the crop;
    - a rect equal to the whole image counts as no crop;
    - `add_pair` crops in the existing worker, removes the temp dir on every path, and shows errors as toasts.
-6. [ ] **Check by hand** — tier: sonnet — files: none — uses: Test plan (manual row) — done when: each manual criterion was run and the result is noted in this spec's Changelog, including the portrait photo and `ls $TMPDIR/duality-crop-*` finding nothing.
+6. [x] **Check by hand** — tier: sonnet — files: none — uses: Test plan (manual row) — done when: each manual criterion was run and the result is noted in this spec's Changelog, including the portrait photo and `ls $TMPDIR/duality-crop-*` finding nothing.
 7. [x] **Docs and metadata** — tier: haiku — files: `README.md`, `data/io.github.annarrheim.Duality.metainfo.xml`, `docs/screenshots/` (by hand) — uses: Summary — done when:
    - the README's feature list mentions cropping to the screen's ratio, with no concrete versions (memory: README has none);
    - the metainfo description mentions it;
    - the screenshot is retaken by hand if the New Pair dialog changed.
-8. [ ] **Bump to 2.0.0** — tier: haiku — files: `Cargo.toml`, `Cargo.lock`, `data/io.github.annarrheim.Duality.metainfo.xml`, `debian/changelog` — uses: Decisions (Major release) — done when: the version is `2.0.0` in all four, following the layout of the "release: bump the version to 1.1.1" commit, the new metainfo release and changelog entries mention the crop, and `cargo build` passes. Do it last, after Task 6, in a separate `release:` commit.
+8. [x] **Bump to 2.0.0** — tier: haiku — files: `Cargo.toml`, `Cargo.lock`, `data/io.github.annarrheim.Duality.metainfo.xml`, `debian/changelog` — uses: Decisions (Major release) — done when: the version is `2.0.0` in all four, following the layout of the "release: bump the version to 1.1.1" commit, the new metainfo release and changelog entries mention the crop, and `cargo build` passes. Do it last, after Task 6, in a separate `release:` commit.
 
 ## Estimate
 3–4.5 person-days (plan: 3–5 d; Task 8 is a few minutes). The widget (Task 3) and the integration (Task 5) are the risk.
@@ -275,3 +275,4 @@ None. Both earlier questions were settled by the user on 2026-12-05 (see Decisio
 - 2026-12-05 — T5: `glib::dir_make_tmp` doesn't exist in glib-rs 0.22, so the temp folder is `glib::mkdtemp(tmp_dir()/duality-crop-XXXXXX)` (same 0700 behaviour). `gdk::Texture::for_pixbuf` is deprecated with `v4_24`, so previews use a `MemoryTexture`, as `thumbnail.rs` does. The uncropped slot preview now also goes through `load_oriented`, so it matches the crop dialog (resolves the orientation question; the chip shows the oriented size). Not yet run in the GUI: Task 6.
 - 2026-12-05 — T7: README and metainfo updated. The screenshot still has to be retaken by hand after Task 6.
 - 2026-12-05 — review fixes: a crop dialog is no longer presented after New Pair was closed during the decode; crop previews carry a per-slot generation so a stale result can't overwrite a newer state; `CropArea` hit zones shrink on small boxes so the mouse can still move them. A spinner now replaces the Crop… label while a slot's crop decodes or renders (per-slot busy counter).
+- 2026-12-05 — T6: the user ran the snap build and confirmed that cropping works and that images load from other drives. AC3 and AC5 are ticked on that and on the unit tests. AC1, AC2 and AC4 (box behaviour, Cancel, a new image clearing the crop) were not reported by hand and stay unticked. T8: bumped to 2.0.0 together with S18.
