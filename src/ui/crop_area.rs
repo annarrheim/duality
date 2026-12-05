@@ -11,6 +11,8 @@ use gtk::{gdk, glib};
 
 /// Distance in widget pixels from a corner that still grabs it.
 const CORNER_HIT: f64 = 16.0;
+/// Smallest corner hit distance, so tiny boxes still have usable corners.
+const MIN_CORNER_HIT: f64 = 6.0;
 /// Side of the corner handle squares, in widget pixels.
 const HANDLE_SIDE: f32 = 10.0;
 /// Width of the box border, in widget pixels.
@@ -19,7 +21,7 @@ const BORDER_WIDTH: f32 = 2.0;
 const BIG_STEP: i32 = 10;
 
 /// What a drag started on.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum DragMode {
     Move,
     Resize(Corner),
@@ -319,20 +321,7 @@ impl CropArea {
         let right = left + f64::from(r.w) * scale;
         let bottom = top + f64::from(r.h) * scale;
 
-        let corner = [
-            (Corner::TopLeft, left, top),
-            (Corner::TopRight, right, top),
-            (Corner::BottomLeft, left, bottom),
-            (Corner::BottomRight, right, bottom),
-        ]
-        .into_iter()
-        .map(|(c, cx, cy)| (c, (x - cx).hypot(y - cy)))
-        .filter(|&(_, d)| d <= CORNER_HIT)
-        .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((c, _)) = corner {
-            return Some(DragMode::Resize(c));
-        }
-        (x >= left && x <= right && y >= top && y <= bottom).then_some(DragMode::Move)
+        hit_rect((left, top, right, bottom), x, y)
     }
 
     /// Applies a drag of `(dx, dy)` widget px from the start of the gesture.
@@ -384,5 +373,53 @@ impl CropArea {
         };
         self.set_rect(rect);
         glib::Propagation::Stop
+    }
+}
+
+/// What a press at `(x, y)` grabs on a box `(left, top, right, bottom)`, all in
+/// widget pixels. The corner zones shrink on small boxes so the middle still moves.
+fn hit_rect(rect: (f64, f64, f64, f64), x: f64, y: f64) -> Option<DragMode> {
+    let (left, top, right, bottom) = rect;
+    let shorter = (right - left).min(bottom - top);
+    let radius = CORNER_HIT.min(shorter / 3.0).max(MIN_CORNER_HIT);
+    let corner = [
+        (Corner::TopLeft, left, top),
+        (Corner::TopRight, right, top),
+        (Corner::BottomLeft, left, bottom),
+        (Corner::BottomRight, right, bottom),
+    ]
+    .into_iter()
+    .map(|(c, cx, cy)| (c, (x - cx).hypot(y - cy)))
+    .filter(|&(_, d)| d <= radius)
+    .min_by(|a, b| a.1.total_cmp(&b.1));
+    if let Some((c, _)) = corner {
+        return Some(DragMode::Resize(c));
+    }
+    (x >= left && x <= right && y >= top && y <= bottom).then_some(DragMode::Move)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn corners_resize_on_a_big_box() {
+        let r = (0.0, 0.0, 200.0, 200.0);
+        assert_eq!(
+            hit_rect(r, 5.0, 5.0),
+            Some(DragMode::Resize(Corner::TopLeft))
+        );
+        assert_eq!(hit_rect(r, 100.0, 100.0), Some(DragMode::Move));
+        assert_eq!(hit_rect(r, 300.0, 100.0), None);
+    }
+
+    #[test]
+    fn middle_of_a_small_box_still_moves() {
+        let r = (100.0, 100.0, 124.0, 124.0);
+        assert_eq!(hit_rect(r, 112.0, 112.0), Some(DragMode::Move));
+        assert_eq!(
+            hit_rect(r, 101.0, 101.0),
+            Some(DragMode::Resize(Corner::TopLeft))
+        );
     }
 }

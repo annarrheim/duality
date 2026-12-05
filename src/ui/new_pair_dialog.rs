@@ -74,6 +74,9 @@ mod imp {
         pub name_edited: Cell<bool>,
         pub prefilling: Cell<bool>,
         pub adding: Cell<bool>,
+        pub closed: Cell<bool>,
+        pub light_gen: Cell<u64>,
+        pub dark_gen: Cell<u64>,
         pub light_path: RefCell<Option<PathBuf>>,
         pub dark_path: RefCell<Option<PathBuf>>,
         pub light_pending: RefCell<Option<PathBuf>>,
@@ -166,6 +169,7 @@ impl NewPairDialog {
     pub fn new(window: &DualityWindow) -> Self {
         let dialog: Self = glib::Object::new();
         let _ = dialog.imp().window.set(window.downgrade());
+        dialog.connect_closed(|d| d.imp().closed.set(true));
         dialog.setup_drop(Slot::Light);
         dialog.setup_drop(Slot::Dark);
         dialog
@@ -312,6 +316,26 @@ impl NewPairDialog {
         }
     }
 
+    /// Bumps and returns the slot's generation. Jobs started before a change
+    /// to the slot's image or crop compare against it to drop stale results.
+    fn bump_gen(&self, slot: Slot) -> u64 {
+        let imp = self.imp();
+        let cell = match slot {
+            Slot::Light => &imp.light_gen,
+            Slot::Dark => &imp.dark_gen,
+        };
+        let next = cell.get().wrapping_add(1);
+        cell.set(next);
+        next
+    }
+
+    fn current_gen(&self, slot: Slot) -> u64 {
+        match slot {
+            Slot::Light => self.imp().light_gen.get(),
+            Slot::Dark => self.imp().dark_gen.get(),
+        }
+    }
+
     fn slot_parts(&self, slot: Slot) -> SlotParts<'_> {
         let imp = self.imp();
         match slot {
@@ -353,6 +377,7 @@ impl NewPairDialog {
         let parts = self.slot_parts(slot);
         parts.button.set_label("Change…");
         parts.crop.take();
+        self.bump_gen(slot);
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
         *parts.path.borrow_mut() = Some(path);
         if !imp.name_edited.get()
@@ -388,6 +413,9 @@ impl NewPairDialog {
             })
             .await;
             this.update_crop_sensitivity(slot);
+            if this.imp().closed.get() {
+                return; // The dialog was closed while decoding.
+            }
             if this.slot_parts(slot).path.borrow().as_ref() != Some(&path) {
                 return; // The slot got another image meanwhile.
             }
@@ -439,11 +467,13 @@ impl NewPairDialog {
             h: pixels.height,
         };
         if rect == whole {
+            self.bump_gen(slot);
             parts.crop.take();
             let chip = format!("{name} · {}×{}", whole.w, whole.h);
             self.show_preview(slot, full, &chip);
             return;
         }
+        let generation = self.bump_gen(slot);
         let pixels = pixels.clone();
         let path = path.to_path_buf();
         let this = self.clone();
@@ -455,7 +485,7 @@ impl NewPairDialog {
             })
             .await;
             let parts = this.slot_parts(slot);
-            if parts.path.borrow().as_ref() != Some(&path) {
+            if parts.path.borrow().as_ref() != Some(&path) || this.current_gen(slot) != generation {
                 return;
             }
             match cropped {

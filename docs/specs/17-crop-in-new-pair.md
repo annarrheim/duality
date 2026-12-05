@@ -190,7 +190,7 @@ remove_dir_all(tmp)   // always, success or failure; ignore errors
 | Two slots have the same file name | Separate temp subfolders |
 | User closes the New Pair dialog during the crop dialog | Crop dialog closes with it. Nothing stored. |
 | Crop button pressed while an add is running | Ignored: `adding` is true, so the buttons are insensitive |
-| Image up to 16384×16384 | Decoded off the main thread, so the UI stays responsive. The crop dialog shows its spinner row until the texture is ready. Memory is about 800 MB for the largest allowed image; accepted, since `images::check` already allows it. |
+| Image up to 16384×16384 | Decoded off the main thread, so the UI stays responsive. The Crop… button is insensitive until the texture is ready (no spinner). Memory is about 800 MB for the largest allowed image; accepted, since `images::check` already allows it. |
 | Replacing a slot's image after cropping | The slot's crop is cleared (AC4) |
 | Dropping onto a slot (S06) | Same as choosing a file: the crop is cleared |
 
