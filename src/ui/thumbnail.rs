@@ -246,6 +246,27 @@ impl ThumbnailCache {
         result
     }
 
+    /// Loads both images of `pair`, reporting each one separately. A complete pair is cached.
+    pub async fn load_each(
+        &self,
+        pair: &Pair,
+    ) -> (Result<gdk::Texture, String>, Result<gdk::Texture, String>) {
+        if let Some((light, dark)) = self.get(pair.id()) {
+            return (Ok(light), Ok(dark));
+        }
+        // Start both decodes before awaiting so they run in parallel.
+        let light = decode_texture(pair.light_path());
+        let dark = decode_texture(pair.dark_path());
+        let (light, dark) = (light.await, dark.await);
+        if let (Ok(l), Ok(d)) = (&light, &dark) {
+            self.inner
+                .borrow_mut()
+                .done
+                .insert(pair.id().to_string(), (l.clone(), d.clone()));
+        }
+        (light, dark)
+    }
+
     pub fn remove(&self, id: &str) {
         let mut state = self.inner.borrow_mut();
         state.done.remove(id);
@@ -275,6 +296,48 @@ mod tests {
             assert_eq!(img.width, 400, "{name}");
             assert_eq!(img.height, 225, "{name}");
         }
+    }
+
+    type Each = (Result<gdk::Texture, String>, Result<gdk::Texture, String>);
+
+    fn run_load_each(cache: &ThumbnailCache, pair: &Pair) -> Each {
+        let ctx = glib::MainContext::new();
+        ctx.with_thread_default(|| ctx.block_on(cache.load_each(pair)))
+            .unwrap()
+    }
+
+    fn make_pair(dir: &Path) -> Pair {
+        let light = write_image(dir, "a.png", "png");
+        let dark = write_image(dir, "b.png", "png");
+        let lib = duality::core::library::Library::open(dir.join("lib")).unwrap();
+        lib.add("x", &light, &dark).unwrap()
+    }
+
+    #[test]
+    fn load_each_reports_each_image_separately() {
+        let dir = tempfile::tempdir().unwrap();
+        let pair = make_pair(dir.path());
+        std::fs::remove_file(pair.dark_path()).unwrap();
+        let cache = ThumbnailCache::new();
+        let (light, dark) = run_load_each(&cache, &pair);
+        assert!(light.is_ok());
+        assert!(dark.is_err());
+    }
+
+    #[test]
+    fn load_each_stores_only_complete_pairs() {
+        let dir = tempfile::tempdir().unwrap();
+        let pair = make_pair(dir.path());
+        let cache = ThumbnailCache::new();
+        let (light, dark) = run_load_each(&cache, &pair);
+        assert!(light.is_ok() && dark.is_ok());
+        assert!(cache.get(pair.id()).is_some());
+
+        cache.remove(pair.id());
+        std::fs::remove_file(pair.light_path()).unwrap();
+        let (light, dark) = run_load_each(&cache, &pair);
+        assert!(light.is_err() && dark.is_ok());
+        assert!(cache.get(pair.id()).is_none());
     }
 
     #[test]

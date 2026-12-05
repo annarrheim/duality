@@ -55,7 +55,7 @@ Found by hand while checking S18. When a pair's image file is gone from disk, th
 | GUI checks for AC1–AC4 (delete one image from a pair's folder, then the other) | manual | AC1–AC4 |
 
 ## Tasks
-1. [ ] **Cache and placeholder** — tier: sonnet — files: `src/ui/thumbnail.rs`, `src/ui/mini_desktop.rs`, `data/resources/ui/mini-desktop.ui`, `data/resources/style.css` — done when: `load_each` and `set_missing` exist, the two unit tests pass, build and clippy are clean.
+1. [x] **Cache and placeholder** — tier: sonnet — files: `src/ui/thumbnail.rs`, `src/ui/mini_desktop.rs`, `data/resources/ui/mini-desktop.ui`, `data/resources/style.css` — done when: `load_each` and `set_missing` exist, the two unit tests pass, build and clippy are clean.
 2. [ ] **Pane and card** — tier: sonnet — files: `data/resources/ui/window.ui`, `src/ui/window.rs`, `data/resources/ui/pair-card.ui`, `data/resources/style.css` — uses: Design decisions, Key logic — done when: AC1–AC4 pass by hand.
 3. [ ] **Record and document** — tier: haiku — files: `README.md`, this spec — done when: the README mentions the missing-image icon, the checks pass, and S18's changelog notes that AC5 is superseded by S19.
 
@@ -68,3 +68,4 @@ Found by hand while checking S18. When a pair's image file is gone from disk, th
 
 ## Changelog
 - 2026-12-05 — created from the user's findings while checking S18.
+- 2026-12-05 — T1: the hatch CSS is on `.mini-missing .mini-desktop` (the rounded inner widget), not the outer box. `set_missing(false)` doesn't restore the texture; callers call `set_texture` again.

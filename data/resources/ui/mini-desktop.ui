@@ -25,6 +25,19 @@
               </object>
             </property>
             <child type="overlay">
+              <object class="GtkImage" id="missing_icon">
+                <property name="visible">False</property>
+                <property name="can-target">False</property>
+                <property name="halign">center</property>
+                <property name="valign">center</property>
+                <property name="icon-name">image-missing-symbolic</property>
+                <property name="pixel-size">32</property>
+                <style>
+                  <class name="dim-label"/>
+                </style>
+              </object>
+            </child>
+            <child type="overlay">
               <object class="GtkBox">
                 <property name="can-target">False</property>
                 <property name="halign">fill</property>

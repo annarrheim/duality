@@ -1,6 +1,7 @@
 //! A tiny fake desktop preview: a wallpaper with a top bar, a window and a dock.
 
 use adw::subclass::prelude::ObjectSubclassIsExt;
+use gtk::prelude::*;
 use gtk::{gdk, glib};
 
 mod imp {
@@ -12,6 +13,8 @@ mod imp {
     pub struct MiniDesktop {
         #[template_child]
         pub picture: TemplateChild<gtk::Picture>,
+        #[template_child]
+        pub missing_icon: TemplateChild<gtk::Image>,
     }
 
     #[glib::object_subclass]
@@ -48,6 +51,19 @@ impl MiniDesktop {
     /// Sets the wallpaper shown behind the decorations.
     pub fn set_texture(&self, texture: Option<&gdk::Texture>) {
         self.imp().picture.set_paintable(texture);
+    }
+
+    /// Shows a "missing image" placeholder instead of the wallpaper.
+    pub fn set_missing(&self, missing: bool) {
+        let imp = self.imp();
+        if missing {
+            imp.picture.set_paintable(None::<&gdk::Paintable>);
+            self.add_css_class("mini-missing");
+        } else {
+            self.remove_css_class("mini-missing");
+        }
+        imp.picture.set_visible(!missing);
+        imp.missing_icon.set_visible(missing);
     }
 }
 
