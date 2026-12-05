@@ -75,6 +75,9 @@ mod imp {
         pub prefilling: Cell<bool>,
         pub adding: Cell<bool>,
         pub closed: Cell<bool>,
+        /// Running crop jobs per slot; the Crop button shows a spinner while above 0.
+        pub light_crop_busy: Cell<u32>,
+        pub dark_crop_busy: Cell<u32>,
         pub light_gen: Cell<u64>,
         pub dark_gen: Cell<u64>,
         pub light_path: RefCell<Option<PathBuf>>,
@@ -401,8 +404,8 @@ impl NewPairDialog {
         let Some(path) = parts.path.borrow().clone() else {
             return;
         };
-        // Insensitive while decoding, so a double click opens one dialog.
-        parts.crop_button.set_sensitive(false);
+        // Busy (insensitive) while decoding, so a double click opens one dialog.
+        self.set_crop_busy(slot, true);
         let this = self.clone();
         glib::spawn_future_local(async move {
             let decode_path = path.clone();
@@ -412,7 +415,7 @@ impl NewPairDialog {
                 Some((pixels, texture))
             })
             .await;
-            this.update_crop_sensitivity(slot);
+            this.set_crop_busy(slot, false);
             if this.imp().closed.get() {
                 return; // The dialog was closed while decoding.
             }
@@ -477,6 +480,7 @@ impl NewPairDialog {
         let pixels = pixels.clone();
         let path = path.to_path_buf();
         let this = self.clone();
+        self.set_crop_busy(slot, true);
         glib::spawn_future_local(async move {
             let cropped = gio::spawn_blocking(move || {
                 crop::crop_pixbuf(&pixels.pixbuf(), rect)
@@ -484,6 +488,7 @@ impl NewPairDialog {
                     .map_err(|e| e.to_string())
             })
             .await;
+            this.set_crop_busy(slot, false);
             let parts = this.slot_parts(slot);
             if parts.path.borrow().as_ref() != Some(&path) || this.current_gen(slot) != generation {
                 return;
@@ -500,11 +505,49 @@ impl NewPairDialog {
         });
     }
 
+    fn crop_busy_cell(&self, slot: Slot) -> &std::cell::Cell<u32> {
+        match slot {
+            Slot::Light => &self.imp().light_crop_busy,
+            Slot::Dark => &self.imp().dark_crop_busy,
+        }
+    }
+
+    /// Marks one crop job of `slot` as started or ended. While any runs, the
+    /// Crop button shows a spinner instead of its label.
+    fn set_crop_busy(&self, slot: Slot, busy: bool) {
+        let cell = self.crop_busy_cell(slot);
+        let was_busy = cell.get() > 0;
+        cell.set(if busy {
+            cell.get() + 1
+        } else {
+            cell.get().saturating_sub(1)
+        });
+        let now_busy = cell.get() > 0;
+        if now_busy != was_busy {
+            let button = self.slot_parts(slot).crop_button;
+            if now_busy {
+                // Keep the button's width while the label is gone.
+                let width = button.width();
+                if width > 0 {
+                    button.set_width_request(width);
+                }
+                let spinner = adw::Spinner::new();
+                spinner.set_size_request(16, 16);
+                button.set_child(Some(&spinner));
+            } else {
+                button.set_label("Crop…");
+            }
+        }
+        self.update_crop_sensitivity(slot);
+    }
+
     fn update_crop_sensitivity(&self, slot: Slot) {
         let parts = self.slot_parts(slot);
-        parts
-            .crop_button
-            .set_sensitive(!self.imp().adding.get() && parts.path.borrow().is_some());
+        parts.crop_button.set_sensitive(
+            !self.imp().adding.get()
+                && self.crop_busy_cell(slot).get() == 0
+                && parts.path.borrow().is_some(),
+        );
     }
 
     fn add_pair(&self) {

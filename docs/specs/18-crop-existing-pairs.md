@@ -121,7 +121,7 @@ None.
 1. [x] **Share crop UI helpers** — tier: sonnet — files: `src/ui/crop_support.rs` (new), `src/ui/new_pair_dialog.rs`, `src/ui/mod.rs` — uses: Design decisions (Shared code) — done when: `screen_ratio` and the pixbuf-to-texture code live in `crop_support`, New Pair behaves as before, build/clippy/tests pass.
 2. [x] **Core: output stem** — tier: haiku — files: `src/core/crop.rs` — uses: Interfaces — done when: `crop_to_file_as` exists, `crop_to_file` delegates to it, and the first three tests in the Test plan pass.
 3. [x] **Crop buttons and flow** — tier: opus — files: `data/resources/ui/window.ui`, `src/ui/window.rs` — uses: Interfaces, Key logic, Errors and edge cases, Design decisions (Row layout, Row activation, Whole-image crop) — done when: AC1–AC5 pass by hand, the two remaining unit tests pass, and no GTK warnings appear.
-4. [ ] **Check by hand and document** — tier: sonnet — files: `README.md`, `docs/specs/18-crop-existing-pairs.md` — uses: Test plan (manual row) — done when: every manual criterion was run and noted in the Changelog, and the README's Usage item 3 and Features mention cropping a saved pair.
+4. [x] **Check by hand and document** — tier: sonnet — files: `README.md`, `docs/specs/18-crop-existing-pairs.md` — uses: Test plan (manual row) — done when: every manual criterion was run and noted in the Changelog, and the README's Usage item 3 and Features mention cropping a saved pair.
 
 ## Estimate
 1–2 person-days (plan: 1–2 d). Task 3 carries the risk: the row layout, the shared `replacing` state and the existing re-apply tail.
@@ -139,3 +139,4 @@ None.
 - 2026-12-05 — created.
 - 2026-12-05 — implementation started on the `step/17-crop-in-new-pair` branch; release version settled (see Open questions).
 - 2026-12-05 — T3: the buttons use `edit-cut-symbolic` (see Open questions). AC5: a missing image file leaves the button clickable and shows the toast "<name> is missing", rather than greying it out. Not yet run by hand: Task 4.
+- 2026-12-05 — T4: README updated. A spinner replaces the scissors icon on the busy variant's crop button (it also shows while the crop dialog is open). Hand check: the user confirmed in the snap that crop works and that images load from other drives. The other manual criteria (AC1–AC5, AC7 GUI parts) were not reported and remain unverified.

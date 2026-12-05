@@ -190,7 +190,7 @@ remove_dir_all(tmp)   // always, success or failure; ignore errors
 | Two slots have the same file name | Separate temp subfolders |
 | User closes the New Pair dialog during the crop dialog | Crop dialog closes with it. Nothing stored. |
 | Crop button pressed while an add is running | Ignored: `adding` is true, so the buttons are insensitive |
-| Image up to 16384×16384 | Decoded off the main thread, so the UI stays responsive. The Crop… button is insensitive until the texture is ready (no spinner). Memory is about 800 MB for the largest allowed image; accepted, since `images::check` already allows it. |
+| Image up to 16384×16384 | Decoded off the main thread, so the UI stays responsive. The Crop… button shows a spinner and is insensitive until the texture is ready. Memory is about 800 MB for the largest allowed image; accepted, since `images::check` already allows it. |
 | Replacing a slot's image after cropping | The slot's crop is cleared (AC4) |
 | Dropping onto a slot (S06) | Same as choosing a file: the crop is cleared |
 
@@ -274,3 +274,4 @@ None. Both earlier questions were settled by the user on 2026-12-05 (see Decisio
 - 2026-12-05 — T3: `resized` now follows the axis the pointer moved further (as a width), not the larger resulting size, so a corner can shrink along one axis (found while testing the widget); test added. The outside is dimmed with four rects instead of an even-odd path. Pointer drags and cursors still need a hand check in T5.
 - 2026-12-05 — T5: `glib::dir_make_tmp` doesn't exist in glib-rs 0.22, so the temp folder is `glib::mkdtemp(tmp_dir()/duality-crop-XXXXXX)` (same 0700 behaviour). `gdk::Texture::for_pixbuf` is deprecated with `v4_24`, so previews use a `MemoryTexture`, as `thumbnail.rs` does. The uncropped slot preview now also goes through `load_oriented`, so it matches the crop dialog (resolves the orientation question; the chip shows the oriented size). Not yet run in the GUI: Task 6.
 - 2026-12-05 — T7: README and metainfo updated. The screenshot still has to be retaken by hand after Task 6.
+- 2026-12-05 — review fixes: a crop dialog is no longer presented after New Pair was closed during the decode; crop previews carry a per-slot generation so a stale result can't overwrite a newer state; `CropArea` hit zones shrink on small boxes so the mouse can still move them. A spinner now replaces the Crop… label while a slot's crop decodes or renders (per-slot busy counter).

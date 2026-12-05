@@ -92,6 +92,8 @@ mod imp {
         pub editing_object: RefCell<Option<PairObject>>,
         /// Ids of pairs with a replace running, or a crop being decoded or chosen.
         pub replacing: RefCell<HashSet<String>>,
+        /// The variant whose crop is running for a busy pair (shows a spinner).
+        pub crop_variants: RefCell<std::collections::HashMap<String, Variant>>,
         /// The New Pair dialog this window has open, if any.
         pub new_pair_dialog: RefCell<glib::WeakRef<NewPairDialog>>,
         /// The delete waiting for its Undo toast to expire.
@@ -142,6 +144,7 @@ mod imp {
                 snap_alert_shown: Cell::new(false),
                 editing_object: RefCell::new(None),
                 replacing: RefCell::new(HashSet::new()),
+                crop_variants: RefCell::new(std::collections::HashMap::new()),
                 new_pair_dialog: RefCell::new(glib::WeakRef::new()),
                 pending_delete: RefCell::new(None),
                 state: OnceCell::new(),
@@ -376,6 +379,18 @@ fn image_entry(pair: &Pair, variant: Variant) -> &ImageEntry {
     match variant {
         Variant::Light => &pair.manifest.light,
         Variant::Dark => &pair.manifest.dark,
+    }
+}
+
+/// Shows a spinner in a details-pane crop button, or restores its icon.
+fn set_crop_spinner(button: &gtk::Button, spinning: bool) {
+    let has_spinner = button.child().is_some_and(|c| c.is::<adw::Spinner>());
+    if spinning && !has_spinner {
+        let spinner = adw::Spinner::new();
+        spinner.set_size_request(16, 16);
+        button.set_child(Some(&spinner));
+    } else if !spinning && has_spinner {
+        button.set_icon_name("edit-cut-symbolic");
     }
 }
 
@@ -708,6 +723,13 @@ impl DualityWindow {
         imp.replace_dark_row.set_sensitive(idle);
         imp.crop_light_button.set_sensitive(idle);
         imp.crop_dark_button.set_sensitive(idle);
+        let busy = if idle {
+            None
+        } else {
+            imp.crop_variants.borrow().get(id).copied()
+        };
+        set_crop_spinner(&imp.crop_light_button, busy == Some(Variant::Light));
+        set_crop_spinner(&imp.crop_dark_button, busy == Some(Variant::Dark));
     }
 
     /// Marks the pair `id` as busy or idle and refreshes the rows if it is shown.
@@ -717,6 +739,7 @@ impl DualityWindow {
             imp.replacing.borrow_mut().insert(id.to_owned());
         } else {
             imp.replacing.borrow_mut().remove(id);
+            imp.crop_variants.borrow_mut().remove(id);
         }
         if self.selected_pair().is_some_and(|pair| pair.id() == id) {
             self.update_replace_rows(id);
@@ -840,6 +863,10 @@ impl DualityWindow {
             return;
         }
         // Busy while decoding, so a double click opens one dialog.
+        self.imp()
+            .crop_variants
+            .borrow_mut()
+            .insert(id.clone(), variant);
         self.set_replacing(&id, true);
         let window = self.clone();
         glib::spawn_future_local(async move {
@@ -910,6 +937,9 @@ impl DualityWindow {
         let id = object.id();
         let was_applied = object.applied();
         imp.replacing.borrow_mut().insert(id.clone());
+        if matches!(source, ReplaceSource::Crop(_)) {
+            imp.crop_variants.borrow_mut().insert(id.clone(), variant);
+        }
         if self.selected_pair().as_ref() == Some(object) {
             self.update_replace_rows(&id);
         }
@@ -928,6 +958,7 @@ impl DualityWindow {
         .await
         .unwrap_or_else(|_| Err("Replacing the image failed".to_owned()));
         imp.replacing.borrow_mut().remove(&id);
+        imp.crop_variants.borrow_mut().remove(&id);
         if self.selected_pair().as_ref() == Some(object) {
             self.update_replace_rows(&id);
         }
