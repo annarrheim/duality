@@ -156,6 +156,17 @@
                                 <property name="title" translatable="yes">Replace light image…</property>
                                 <property name="activatable">True</property>
                                 <child type="suffix">
+                                  <object class="GtkImage" id="missing_light_icon">
+                                    <property name="icon-name">dialog-warning-symbolic</property>
+                                    <property name="visible">False</property>
+                                    <property name="valign">center</property>
+                                    <property name="tooltip-text" translatable="yes">The light image file is missing</property>
+                                    <style>
+                                      <class name="warning"/>
+                                    </style>
+                                  </object>
+                                </child>
+                                <child type="suffix">
                                   <object class="GtkButton" id="crop_light_button">
                                     <property name="icon-name">edit-cut-symbolic</property>
                                     <property name="valign">center</property>
@@ -180,6 +191,17 @@
                               <object class="AdwActionRow" id="replace_dark_row">
                                 <property name="title" translatable="yes">Replace dark image…</property>
                                 <property name="activatable">True</property>
+                                <child type="suffix">
+                                  <object class="GtkImage" id="missing_dark_icon">
+                                    <property name="icon-name">dialog-warning-symbolic</property>
+                                    <property name="visible">False</property>
+                                    <property name="valign">center</property>
+                                    <property name="tooltip-text" translatable="yes">The dark image file is missing</property>
+                                    <style>
+                                      <class name="warning"/>
+                                    </style>
+                                  </object>
+                                </child>
                                 <child type="suffix">
                                   <object class="GtkButton" id="crop_dark_button">
                                     <property name="icon-name">edit-cut-symbolic</property>

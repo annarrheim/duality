@@ -41,6 +41,9 @@
                         <property name="halign">center</property>
                         <property name="width-request">200</property>
                         <property name="height-request">112</property>
+                        <style>
+                          <class name="missing-thumb"/>
+                        </style>
                         <child>
                           <object class="GtkImage">
                             <property name="icon-name">dialog-warning-symbolic</property>

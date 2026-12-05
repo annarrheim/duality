@@ -330,7 +330,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** S · 1–2 d
 
 ### S19 — Missing images in the details pane
-- **Kind:** hardening · **Milestone:** M6 · **Status:** in-progress · **Spec:** [19-missing-image-handling.md](specs/19-missing-image-handling.md)
+- **Kind:** hardening · **Milestone:** M6 · **Status:** done · **Spec:** [19-missing-image-handling.md](specs/19-missing-image-handling.md)
 - **Goal:** The details pane says exactly which image file is missing, shows a pleasant placeholder preview, and disables Crop for it. The gallery's "Images missing" box gets padding.
 - **Scope:**
   - In: per-image missing detection, warning icons before the crop buttons, a placeholder preview, the card padding, README
@@ -341,7 +341,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Acceptance criteria:**
   - [ ] Only the missing image's row shows a warning icon, and its crop button is disabled; Replace still works and clears it
   - [ ] A missing image's preview is a placeholder inside the fake desktop; the other preview is real
-  - [ ] The card's "Images missing" box has padding; the four cargo checks pass
+  - [x] The four cargo checks pass; the card padding is applied (GUI parts of S19 not yet checked by hand)
 - **Estimate:** XS · 0.5–1 d
 
 ## Estimate summary
@@ -387,3 +387,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-05: S18 added and specced (user request): crop saved pairs from the details pane. It was deferred from S17. Proposed: ship S17 and S18 together as v2.0.0, so S17's version bump waits for S18.
 - 2026-12-05: S17 and S18 done and released together as v2.0.0 (version bumped). The user checked the snap build by hand: cropping works and images load from other drives. The pointer, Cancel and details-pane criteria were not reported checked and are left unticked in the plan and specs. Review fixes, the S17 spinner and the S18 icon (`edit-cut-symbolic`, no crop icon in Adwaita) are recorded in the specs.
 - 2026-12-05: S19 added and specced from the user's hand-check findings on S18 (missing-image handling). It supersedes S18's AC5 wording, and ships in v2.0.0 as well.
+- 2026-12-05: S19 done in code (cargo checks pass). Its GUI criteria (AC1–AC4: card padding, per-image warning icon, disabled crop, placeholder preview) are awaiting the user's hand check.

@@ -13,6 +13,7 @@ Pick two images from disk, save them as a pair, and apply it. GNOME Shell then s
 - **Crop**: **Crop…** under each slot cuts the image to your screen's aspect ratio, and the scissors button in the details pane crops a saved pair's image. The pair keeps only the cropped copy; your original file is untouched.
 - **"Show in GNOME Settings"** and **"Apply after adding"** switches, both on by default.
 - **Details pane**: rename a pair (pencil button or double-click), toggle Show in GNOME Settings, replace or crop the light or dark image, Apply, or Delete.
+- **Missing images**: if an image file is deleted from disk, the details pane marks that image with a warning icon and a placeholder preview, and its crop button is disabled. Replace it to fix the pair.
 - **Undo** toasts for Apply and Delete.
 - **Search** by name: type or press Ctrl+F.
 - **Open With**: open one or two images from Files with "Open With Duality".

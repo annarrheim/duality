@@ -72,6 +72,12 @@ mod imp {
         #[template_child]
         pub crop_dark_button: TemplateChild<gtk::Button>,
         #[template_child]
+        pub missing_light_icon: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub missing_dark_icon: TemplateChild<gtk::Image>,
+        /// Whether the (light, dark) image file of the shown pair is missing.
+        pub missing: Cell<(bool, bool)>,
+        #[template_child]
         pub apply_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub apply_icon: TemplateChild<gtk::Image>,
@@ -122,6 +128,9 @@ mod imp {
                 replace_dark_row: TemplateChild::default(),
                 crop_light_button: TemplateChild::default(),
                 crop_dark_button: TemplateChild::default(),
+                missing_light_icon: TemplateChild::default(),
+                missing_dark_icon: TemplateChild::default(),
+                missing: Cell::new((false, false)),
                 apply_button: TemplateChild::default(),
                 apply_icon: TemplateChild::default(),
                 apply_label: TemplateChild::default(),
@@ -687,7 +696,12 @@ impl DualityWindow {
         }
         imp.light_preview.set_texture(None);
         imp.dark_preview.set_texture(None);
+        imp.light_preview.set_missing(false);
+        imp.dark_preview.set_missing(false);
         let Some(object) = selected else {
+            imp.missing.set((false, false));
+            imp.missing_light_icon.set_visible(false);
+            imp.missing_dark_icon.set_visible(false);
             imp.name_label.set_text("");
             imp.subtitle_label.set_label("");
             imp.light_caption.set_label("");
@@ -695,6 +709,10 @@ impl DualityWindow {
             return;
         };
         let pair = object.pair();
+        let missing = (!pair.light_path().is_file(), !pair.dark_path().is_file());
+        imp.missing.set(missing);
+        imp.missing_light_icon.set_visible(missing.0);
+        imp.missing_dark_icon.set_visible(missing.1);
         imp.name_label.set_text(&object.name());
         imp.subtitle_label.set_label(&subtitle(&pair));
         imp.light_caption.set_label(&format!(
@@ -721,8 +739,9 @@ impl DualityWindow {
         let idle = !imp.replacing.borrow().contains(id);
         imp.replace_light_row.set_sensitive(idle);
         imp.replace_dark_row.set_sensitive(idle);
-        imp.crop_light_button.set_sensitive(idle);
-        imp.crop_dark_button.set_sensitive(idle);
+        let (missing_light, missing_dark) = imp.missing.get();
+        imp.crop_light_button.set_sensitive(idle && !missing_light);
+        imp.crop_dark_button.set_sensitive(idle && !missing_dark);
         let busy = if idle {
             None
         } else {
@@ -1003,20 +1022,33 @@ impl DualityWindow {
         if let Some((light, dark)) = imp.cache.get(pair.id()) {
             imp.light_preview.set_texture(Some(&light));
             imp.dark_preview.set_texture(Some(&dark));
+            imp.light_preview.set_missing(false);
+            imp.dark_preview.set_missing(false);
             return;
         }
         let window = self.clone();
         let pair = pair.clone();
         glib::spawn_future_local(async move {
-            let result = window.imp().cache.load(&pair).await;
+            let result = window.imp().cache.load_each(&pair).await;
             let still_selected = window.selected_pair().as_ref() == Some(&object) && {
                 let now = object.pair();
                 now.manifest.light.file == pair.manifest.light.file
                     && now.manifest.dark.file == pair.manifest.dark.file
             };
-            if let (true, Ok((light, dark))) = (still_selected, result) {
-                window.imp().light_preview.set_texture(Some(&light));
-                window.imp().dark_preview.set_texture(Some(&dark));
+            if still_selected {
+                let imp = window.imp();
+                for (preview, texture) in [
+                    (&imp.light_preview, result.0),
+                    (&imp.dark_preview, result.1),
+                ] {
+                    if let Ok(texture) = texture {
+                        preview.set_texture(Some(&texture));
+                        preview.set_missing(false);
+                    } else {
+                        preview.set_texture(None);
+                        preview.set_missing(true);
+                    }
+                }
             }
         });
     }

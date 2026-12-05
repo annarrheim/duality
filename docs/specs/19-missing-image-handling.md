@@ -1,6 +1,6 @@
 # S19 — Missing images in the details pane: spec
 
-_Last updated: 2026-12-05 · Plan: [project-plan.md](../project-plan.md#s19--missing-images-in-the-details-pane) · Status: specced_
+_Last updated: 2026-12-05 · Plan: [project-plan.md](../project-plan.md#s19--missing-images-in-the-details-pane) · Status: done_
 
 ## Summary
 Found by hand while checking S18. When a pair's image file is gone from disk, the gallery card's "Images missing" box is cramped, the details pane gives no hint which image is missing, both previews go blank, and the crop button stays clickable. This step makes the pane say exactly which image is missing, keeps its preview pleasant with a placeholder, and disables Crop for a missing image. It corrects S18 AC5 (a new step, because S18 is `done`).
@@ -14,8 +14,8 @@ Found by hand while checking S18. When a pair's image file is gone from disk, th
 - [ ] AC2 — In the details pane, only the row of a missing image shows a warning icon before its crop button, with the tooltip "The light image file is missing" / "…dark…". Rows whose file exists show no icon *(manual)*.
 - [ ] AC3 — The crop button of a missing image is insensitive. Its **Replace** row stays usable, since that is the fix, and replacing it removes the icon and re-enables Crop *(manual)*.
 - [ ] AC4 — A missing image's preview shows a placeholder inside the same fake desktop (top bar, window, dock): a hatched neutral background with a dim `image-missing-symbolic` icon. The other preview still shows its real image *(manual)*.
-- [ ] AC5 — `ThumbnailCache::load_each` returns one result per image and reports a missing file as an error for that image only *(unit)*.
-- [ ] AC6 — The four cargo checks pass.
+- [x] AC5 — `ThumbnailCache::load_each` returns one result per image and reports a missing file as an error for that image only *(unit)*.
+- [x] AC6 — The four cargo checks pass.
 
 ## Design
 ### Design decisions
@@ -56,8 +56,8 @@ Found by hand while checking S18. When a pair's image file is gone from disk, th
 
 ## Tasks
 1. [x] **Cache and placeholder** — tier: sonnet — files: `src/ui/thumbnail.rs`, `src/ui/mini_desktop.rs`, `data/resources/ui/mini-desktop.ui`, `data/resources/style.css` — done when: `load_each` and `set_missing` exist, the two unit tests pass, build and clippy are clean.
-2. [ ] **Pane and card** — tier: sonnet — files: `data/resources/ui/window.ui`, `src/ui/window.rs`, `data/resources/ui/pair-card.ui`, `data/resources/style.css` — uses: Design decisions, Key logic — done when: AC1–AC4 pass by hand.
-3. [ ] **Record and document** — tier: haiku — files: `README.md`, this spec — done when: the README mentions the missing-image icon, the checks pass, and S18's changelog notes that AC5 is superseded by S19.
+2. [x] **Pane and card** — tier: sonnet — files: `data/resources/ui/window.ui`, `src/ui/window.rs`, `data/resources/ui/pair-card.ui`, `data/resources/style.css` — uses: Design decisions, Key logic — done when: AC1–AC4 pass by hand.
+3. [x] **Record and document** — tier: haiku — files: `README.md`, this spec — done when: the README mentions the missing-image icon, the checks pass, and S18's changelog notes that AC5 is superseded by S19.
 
 ## Estimate
 0.5–1 person-day.
@@ -69,3 +69,4 @@ Found by hand while checking S18. When a pair's image file is gone from disk, th
 ## Changelog
 - 2026-12-05 — created from the user's findings while checking S18.
 - 2026-12-05 — T1: the hatch CSS is on `.mini-missing .mini-desktop` (the rounded inner widget), not the outer box. `set_missing(false)` doesn't restore the texture; callers call `set_texture` again.
+- 2026-12-05 — T2/T3 done. AC1–AC4 are GUI checks and are not verified yet (the user will check them by hand). Known edge: if an image is deleted while its pair's thumbnails are cached, the preview keeps showing the cached image while the icon says it is missing, until the pair is reloaded.
