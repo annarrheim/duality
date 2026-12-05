@@ -29,7 +29,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | M3: platform citizen | Pairs listed in GNOME Settings | S07 (S08 dropped) | 2–3 d |
 | M4: shippable | Scope cut, `.deb`, polish and README | S14, S10, S11 (S09 dropped) | 6–11 d |
 | M5: Snap Store | Duality installs as a snap from the store | S15, S16 | 2.5–5 d |
-| M6: crop | Images can be cropped to the screen's ratio, before a pair is added and on saved pairs | S17, S18 | 4–7 d |
+| M6: crop | Images can be cropped to the screen's ratio, before a pair is added and on saved pairs | S17, S18, S19 | 4.5–8 d |
 
 ## Dependency graph
 ```mermaid
@@ -45,7 +45,7 @@ graph LR
   S14 --> S10 --> S11
   S11 --> S15 --> S16
   S06 --> S17
-  S16 --> S17 --> S18
+  S16 --> S17 --> S18 --> S19
 ```
 Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were dropped, D8.)
 
@@ -329,6 +329,21 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
   - [x] The original name is kept, no temporary files are left, and the four cargo checks pass
 - **Estimate:** S · 1–2 d
 
+### S19 — Missing images in the details pane
+- **Kind:** hardening · **Milestone:** M6 · **Status:** in-progress · **Spec:** [19-missing-image-handling.md](specs/19-missing-image-handling.md)
+- **Goal:** The details pane says exactly which image file is missing, shows a pleasant placeholder preview, and disables Crop for it. The gallery's "Images missing" box gets padding.
+- **Scope:**
+  - In: per-image missing detection, warning icons before the crop buttons, a placeholder preview, the card padding, README
+  - Out: live folder watching, a Remove action in the pane
+- **Depends on:** S18
+- **Brief refs:** —
+- **Deliverables:** changes to `thumbnail.rs`, `mini_desktop.rs`, `window.rs`, the `.ui` files and the CSS
+- **Acceptance criteria:**
+  - [ ] Only the missing image's row shows a warning icon, and its crop button is disabled; Replace still works and clears it
+  - [ ] A missing image's preview is a placeholder inside the fake desktop; the other preview is real
+  - [ ] The card's "Images missing" box has padding; the four cargo checks pass
+- **Estimate:** XS · 0.5–1 d
+
 ## Estimate summary
 - **Total:** 32–57 person-days (was 33–59 before S06 was narrowed), of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
 - **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S14 → S10 → S11. As a solo project this is almost the whole plan.
@@ -371,3 +386,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-05: S17 will be released as v2.0.0, a major version (user decision).
 - 2026-12-05: S18 added and specced (user request): crop saved pairs from the details pane. It was deferred from S17. Proposed: ship S17 and S18 together as v2.0.0, so S17's version bump waits for S18.
 - 2026-12-05: S17 and S18 done and released together as v2.0.0 (version bumped). The user checked the snap build by hand: cropping works and images load from other drives. The pointer, Cancel and details-pane criteria were not reported checked and are left unticked in the plan and specs. Review fixes, the S17 spinner and the S18 icon (`edit-cut-symbolic`, no crop icon in Adwaita) are recorded in the specs.
+- 2026-12-05: S19 added and specced from the user's hand-check findings on S18 (missing-image handling). It supersedes S18's AC5 wording, and ships in v2.0.0 as well.
