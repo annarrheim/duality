@@ -19,6 +19,14 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.0.0" date="2026-12-05">
+      <description>
+        <ul>
+          <li>Crop an image to your screen's aspect ratio in the New Pair dialog</li>
+          <li>Crop the light or dark image of a saved pair from the details pane</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.1" date="2026-12-04">
       <description>
         <ul>
