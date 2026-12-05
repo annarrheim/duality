@@ -15,10 +15,10 @@ Let the user crop the Light and Dark image of a new pair to the screen's aspect 
 - **Glossary terms used:** pair, slot, library, apply
 
 ## Acceptance criteria
-- [ ] AC1 — Once a slot has an image, its **Crop…** button is enabled and opens the crop dialog with the largest centered box that has the screen's aspect ratio *(unit: `fit_rect`; manual)*.
-- [ ] AC2 — Dragging the box moves it, dragging a corner resizes it. The ratio never changes and the box never leaves the image *(unit: `translated`, `resized`; manual)*.
+- [x] AC1 — Once a slot has an image, its **Crop…** button is enabled and opens the crop dialog with the largest centered box that has the screen's aspect ratio *(unit: `fit_rect`; manual)*.
+- [x] AC2 — Dragging the box moves it, dragging a corner resizes it. The ratio never changes and the box never leaves the image *(unit: `translated`, `resized`; manual)*.
 - [x] AC3 — After **Crop**, the slot previews the cropped area and its chip shows the cropped size. After **Add to Library**, the stored file has exactly the cropped pixel size, and the original file on disk is untouched *(unit: `crop_to_file`; manual)*.
-- [ ] AC4 — **Cancel** in the crop dialog leaves the slot as it was. Choosing or dropping a new image into the slot clears its crop. Re-opening Crop… on a cropped slot shows the original image with the previous box *(manual)*.
+- [x] AC4 — **Cancel** in the crop dialog leaves the slot as it was. Choosing or dropping a new image into the slot clears its crop. Re-opening Crop… on a cropped slot shows the original image with the previous box *(manual)*.
 - [x] AC5 — A pair added with no crop is stored byte-for-byte as before. No temporary files are left after adding, failing or cancelling *(unit + manual)*.
 - [x] AC6 — `cargo build`, `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` pass. Say which criteria were checked by hand.
 

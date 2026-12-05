@@ -10,10 +10,10 @@ Found by hand while checking S18. When a pair's image file is gone from disk, th
 - **Current code:** `ThumbnailCache::load` decodes both images and fails if either fails; the card shows its "missing" stack page on any error (`src/ui/pair_card.rs`); `show_textures` in `src/ui/window.rs` leaves the previews blank on error; crop buttons are insensitive only while the pair is busy.
 
 ## Acceptance criteria
-- [ ] AC1 — The "Images missing" box on a gallery card has comfortable padding and doesn't change the card's size *(manual)*.
-- [ ] AC2 — In the details pane, only the row of a missing image shows a warning icon before its crop button, with the tooltip "The light image file is missing" / "…dark…". Rows whose file exists show no icon *(manual)*.
-- [ ] AC3 — The crop button of a missing image is insensitive. Its **Replace** row stays usable, since that is the fix, and replacing it removes the icon and re-enables Crop *(manual)*.
-- [ ] AC4 — A missing image's preview shows a placeholder inside the same fake desktop (top bar, window, dock): a hatched neutral background with a dim `image-missing-symbolic` icon. The other preview still shows its real image *(manual)*.
+- [x] AC1 — The "Images missing" box on a gallery card has comfortable padding and doesn't change the card's size *(manual)*.
+- [x] AC2 — In the details pane, only the row of a missing image shows a warning icon before its crop button, with the tooltip "The light image file is missing" / "…dark…". Rows whose file exists show no icon *(manual)*.
+- [x] AC3 — The crop button of a missing image is insensitive. Its **Replace** row stays usable, since that is the fix, and replacing it removes the icon and re-enables Crop *(manual)*.
+- [x] AC4 — A missing image's preview shows a placeholder inside the same fake desktop (top bar, window, dock): a hatched neutral background with a dim `image-missing-symbolic` icon. The other preview still shows its real image *(manual)*.
 - [x] AC5 — `ThumbnailCache::load_each` returns one result per image and reports a missing file as an error for that image only *(unit)*.
 - [x] AC6 — The four cargo checks pass.
 
