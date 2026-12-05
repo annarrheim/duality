@@ -1,5 +1,6 @@
 //! GTK4 + libadwaita user interface.
 
+mod crop_area;
 mod dnd;
 mod mini_desktop;
 mod new_pair_dialog;

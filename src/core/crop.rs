@@ -149,9 +149,12 @@ impl Rect {
         // Size wanted by the pointer. Clamping to the image first keeps the
         // products small and doesn't change the result (it's clamped below).
         let (sx, sy) = (if left { -1 } else { 1 }, if top { -1 } else { 1 });
-        let want_w = (w + sx * i64::from(dx)).clamp(0, iw);
-        let want_h = (h + sy * i64::from(dy)).clamp(0, ih);
-        let wanted = want_w.max(mul_div_round(want_h, rw, rh));
+        // The axis the pointer moved further (as a width) wins, so shrinking
+        // along one axis works as well as growing.
+        let by_x = sx * i64::from(dx);
+        let by_y = mul_div_round(sy * i64::from(dy), rw, rh);
+        let delta = if by_x.abs() >= by_y.abs() { by_x } else { by_y };
+        let wanted = (w + delta).clamp(0, iw);
 
         // Room between the anchor and the image edges in the grow direction.
         let room_w = (if left { ax } else { iw - ax }).max(1);
@@ -505,6 +508,23 @@ mod tests {
             h: 200,
         };
         assert_eq!(r.translated(5, 5, (100, 100)), r);
+    }
+
+    #[test]
+    fn resized_shrinks_along_one_axis() {
+        let img = (1600, 900);
+        let full = Rect {
+            x: 0,
+            y: 0,
+            w: 1600,
+            h: 900,
+        };
+        let r = full.resized(Corner::TopRight, -200, 0, DEFAULT_RATIO, img);
+        assert_eq!(r.w, 1400);
+        assert!(inside(r, img) && ratio_ok(r, DEFAULT_RATIO));
+        assert_eq!((r.x, r.y + r.h), (0, 900));
+        let r = full.resized(Corner::BottomRight, 0, -90, DEFAULT_RATIO, img);
+        assert_eq!(r.h, 810);
     }
 
     #[test]
