@@ -298,7 +298,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** XS · 0.5–1 d
 
 ### S17 — Crop images in the New Pair dialog
-- **Kind:** feature · **Milestone:** M6 · **Status:** specced · **Spec:** [17-crop-in-new-pair.md](specs/17-crop-in-new-pair.md)
+- **Kind:** feature · **Milestone:** M6 · **Status:** in-progress · **Spec:** [17-crop-in-new-pair.md](specs/17-crop-in-new-pair.md)
 - **Goal:** Each slot of the New Pair dialog has a **Crop…** button that crops its image to the screen's aspect ratio; the stored file is the cropped copy.
 - **Scope:**
   - In: `core::crop` (geometry, pixel crop, file output), a crop dialog with a draggable and resizable box locked to the ratio, the crop preview in the slot, README and AGENTS.md updates
