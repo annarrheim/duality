@@ -218,14 +218,36 @@ pub fn crop_pixbuf(src: &Pixbuf, rect: Rect) -> Result<Pixbuf, CropError> {
         .ok_or_else(|| CropError::Save("out of memory".to_owned()))
 }
 
-/// Crops `src` and writes `<dest_dir>/<stem>.<jpg|png>`, returning that path.
+/// The file stem of `src`, or `image` when it has none.
+fn source_stem(src: &Path) -> String {
+    src.file_stem()
+        .map_or_else(|| "image".into(), |s| s.to_string_lossy().into_owned())
+}
+
+/// Crops `src` and writes `<dest_dir>/<src stem>.<jpg|png>`, returning that path.
 ///
-/// JPEG sources (`jpg`/`jpeg`, any case) stay JPEG at quality 95; everything
-/// else becomes PNG. On failure nothing this call created is left behind.
+/// See [`crop_to_file_as`] for the format rules.
 ///
 /// # Errors
 /// See [`CropError`].
 pub fn crop_to_file(src: &Path, rect: Rect, dest_dir: &Path) -> Result<PathBuf, CropError> {
+    crop_to_file_as(src, rect, dest_dir, &source_stem(src))
+}
+
+/// Crops `src` and writes `<dest_dir>/<stem>.<jpg|png>`, returning that path.
+///
+/// The format follows `src`'s extension: JPEG sources (`jpg`/`jpeg`, any case)
+/// stay JPEG at quality 95; everything else becomes PNG. An empty `stem` falls
+/// back to `src`'s own stem. On failure nothing this call created is left behind.
+///
+/// # Errors
+/// See [`CropError`].
+pub fn crop_to_file_as(
+    src: &Path,
+    rect: Rect,
+    dest_dir: &Path,
+    stem: &str,
+) -> Result<PathBuf, CropError> {
     let cropped = crop_pixbuf(&load_oriented(src)?, rect)?;
     let is_jpeg = src
         .extension()
@@ -236,9 +258,11 @@ pub fn crop_to_file(src: &Path, rect: Rect, dest_dir: &Path) -> Result<PathBuf, 
     } else {
         ("png", "png", &[])
     };
-    let stem = src
-        .file_stem()
-        .map_or_else(|| "image".into(), |s| s.to_string_lossy().into_owned());
+    let stem = if stem.is_empty() {
+        source_stem(src)
+    } else {
+        stem.to_owned()
+    };
     let out = dest_dir.join(format!("{stem}.{ext}"));
 
     let created_dir = !dest_dir.exists();
@@ -414,6 +438,71 @@ mod tests {
         let pair = lib.add("Sunset", &cropped, &cropped).unwrap();
         assert_eq!(pair.manifest.light.original_name, "sunset.png");
         assert_eq!(pair.manifest.dark.original_name, "sunset.png");
+    }
+
+    #[test]
+    fn crop_to_file_as_uses_the_given_stem() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = two_colour(dir.path(), "a.jpg", "jpeg", 64, 36);
+        let dest = dir.path().join("out");
+        let out = crop_to_file_as(&path, rect(0, 0, 32, 18), &dest, "holiday").unwrap();
+        assert_eq!(out, dest.join("holiday.jpg"));
+        let (format, w, h) = Pixbuf::file_info(&out).unwrap();
+        assert_eq!(format.name().as_deref(), Some("jpeg"));
+        assert_eq!((w, h), (32, 18));
+    }
+
+    #[test]
+    fn crop_to_file_uses_source_stem() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = two_colour(dir.path(), "a.jpg", "jpeg", 64, 36);
+        let dest = dir.path().join("out");
+        let out = crop_to_file(&path, rect(0, 0, 32, 18), &dest).unwrap();
+        assert_eq!(out, dest.join("a.jpg"));
+        // An empty stem also falls back to the source's own stem.
+        let out = crop_to_file_as(&path, rect(0, 0, 32, 18), &dest, "").unwrap();
+        assert_eq!(out, dest.join("a.jpg"));
+    }
+
+    #[test]
+    fn replace_with_cropped_file_keeps_original_name_and_other_variant() {
+        let dir = tempfile::tempdir().unwrap();
+        let light_src = two_colour(dir.path(), "holiday.jpg", "jpeg", 64, 36);
+        let dark_src = two_colour(dir.path(), "night.png", "png", 40, 20);
+        let lib = crate::core::library::Library::open(dir.path().join("lib")).unwrap();
+        let pair = lib.add("Holiday", &light_src, &dark_src).unwrap();
+        let before_dark = pair.manifest.dark.clone();
+        let old_light = pair.dir.join(&pair.manifest.light.file);
+        assert!(old_light.is_file());
+
+        // Crop the stored light file, naming the output after its original name.
+        let stem = Path::new(&pair.manifest.light.original_name)
+            .file_stem()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let tmp = dir.path().join("crop");
+        let cropped = crop_to_file_as(&old_light, rect(0, 0, 32, 18), &tmp, &stem).unwrap();
+        assert_eq!(cropped.file_name().unwrap(), "holiday.jpg");
+
+        let after = lib
+            .replace_image(pair.id(), crate::core::library::Variant::Light, &cropped)
+            .unwrap();
+        assert_eq!(after.manifest.light.file, "light-1.jpg");
+        assert_eq!(after.manifest.light.original_name, "holiday.jpg");
+        assert!(after.dir.join("light-1.jpg").is_file());
+        assert!(!old_light.exists());
+        assert_eq!(after.manifest.dark, before_dark);
+        assert!(after.dir.join(&before_dark.file).is_file());
+        let (_, w, h) = Pixbuf::file_info(after.dir.join("light-1.jpg")).unwrap();
+        assert_eq!((w, h), (32, 18));
+
+        let leftovers: Vec<_> = std::fs::read_dir(&after.dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with(".tmp-"))
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
     }
 
     #[test]
