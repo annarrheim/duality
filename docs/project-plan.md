@@ -29,7 +29,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | M3: platform citizen | Pairs listed in GNOME Settings | S07 (S08 dropped) | 2–3 d |
 | M4: shippable | Scope cut, `.deb`, polish and README | S14, S10, S11 (S09 dropped) | 6–11 d |
 | M5: Snap Store | Duality installs as a snap from the store | S15, S16 | 2.5–5 d |
-| M6: crop | Images can be cropped to the screen's ratio before a pair is added | S17 | 3–5 d |
+| M6: crop | Images can be cropped to the screen's ratio, before a pair is added and on saved pairs | S17, S18 | 4–7 d |
 
 ## Dependency graph
 ```mermaid
@@ -45,7 +45,7 @@ graph LR
   S14 --> S10 --> S11
   S11 --> S15 --> S16
   S06 --> S17
-  S16 --> S17
+  S16 --> S17 --> S18
 ```
 Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were dropped, D8.)
 
@@ -314,6 +314,21 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** M · 3–5 d
 - **Release:** ships as v2.0.0 (user decision, 2026-12-05)
 
+### S18 — Crop existing pairs
+- **Kind:** feature · **Milestone:** M6 · **Status:** specced · **Spec:** [18-crop-existing-pairs.md](specs/18-crop-existing-pairs.md)
+- **Goal:** The details pane's replace rows get a crop icon button that crops a saved pair's light or dark image and replaces it with the cropped copy.
+- **Scope:**
+  - In: a crop button before the replace icon in each row, reuse of the S17 crop dialog and `Library::replace_image`, keeping the image's original name, a re-apply when the pair is applied, README
+  - Out: keeping the original or Undo, other ratios, zoom and rotate
+- **Depends on:** S17
+- **Brief refs:** §6 "Non-goals"
+- **Deliverables:** `src/ui/crop_support.rs`, changes to `core::crop`, the details pane and the README
+- **Acceptance criteria:**
+  - [ ] The button opens the crop dialog on the stored image, and Cancel changes nothing
+  - [ ] Crop replaces the image, re-applies an applied pair and refreshes thumbnails, with the other image untouched
+  - [ ] The original name is kept, no temporary files are left, and the four cargo checks pass
+- **Estimate:** S · 1–2 d
+
 ## Estimate summary
 - **Total:** 32–57 person-days (was 33–59 before S06 was narrowed), of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
 - **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S14 → S10 → S11. As a solo project this is almost the whole plan.
@@ -354,3 +369,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-04: S16 done. The snap library is in `$SNAP_USER_COMMON` and only `gnome-background-properties` needs `personal-files`. Checked by hand, then released as v1.1.1, store revision 2. The store review is still pending.
 - 2026-12-05: D11 (user request): S17 added and specced. New Pair slots get a crop to the screen's aspect ratio, stored as a cropped copy. AGENTS.md's "Wallpaper options" row is amended in the step's first task.
 - 2026-12-05: S17 will be released as v2.0.0, a major version (user decision).
+- 2026-12-05: S18 added and specced (user request): crop saved pairs from the details pane. It was deferred from S17. Proposed: ship S17 and S18 together as v2.0.0, so S17's version bump waits for S18.
