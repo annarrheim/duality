@@ -10,7 +10,7 @@ use gtk::{gdk, gio, glib};
 
 use duality::core::crop::{self, Rect};
 use duality::core::images;
-use duality::core::library::{ImageEntry, Library, LibraryError, Pair, Variant};
+use duality::core::library::{CropMode, ImageEntry, Library, LibraryError, Pair, Variant};
 use duality::core::wallpaper::{GSettingsBackend, WallpaperBackend};
 
 use super::crop_dialog::CropDialog;
@@ -379,8 +379,12 @@ glib::wrapper! {
 enum ReplaceSource {
     /// A file the user chose.
     File(PathBuf),
-    /// A crop of the stored image, in its oriented pixels.
-    Crop(Rect),
+    /// A crop of the image the crop dialog opens (the kept original, else
+    /// the stored image), in its oriented pixels. `keep_original` keeps the
+    /// uncropped image so a later crop can start from it.
+    Crop { rect: Rect, keep_original: bool },
+    /// Puts the kept original back in place of the cropped image.
+    Restore,
 }
 
 /// The stored image entry of `variant`.
@@ -403,17 +407,24 @@ fn set_crop_spinner(button: &gtk::Button, spinning: bool) {
     }
 }
 
-/// Replaces the stored image of `variant` with its crop to `rect`, keeping
-/// the stem of its original name. The temporary folder is always removed.
+/// Replaces the stored image of `variant` with the crop to `rect` of its
+/// kept original (else of the stored image), keeping the stem of its
+/// original name. The temporary folder is always removed.
 fn replace_cropped(
     library: &Library,
     id: &str,
     variant: Variant,
     rect: Rect,
+    keep_original: bool,
 ) -> Result<Pair, String> {
     let pair = library.get(id).map_err(|e| e.to_string())?;
     let entry = image_entry(&pair, variant);
-    let stored = pair.dir.join(&entry.file);
+    let source = pair.crop_source_path(variant);
+    let mode = if keep_original {
+        CropMode::KeepOriginal(rect.into())
+    } else {
+        CropMode::DiscardOriginal
+    };
     let stem = Path::new(&entry.original_name)
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -426,11 +437,11 @@ fn replace_cropped(
             glib::tmp_dir().display()
         )
     })?;
-    let result = crop::crop_to_file_as(&stored, rect, &tmp, &stem)
+    let result = crop::crop_to_file_as(&source, rect, &tmp, &stem)
         .map_err(|e| e.to_string())
         .and_then(|cropped| {
             library
-                .replace_image(id, variant, &cropped)
+                .replace_with_crop(id, variant, &cropped, mode)
                 .map_err(|e| e.to_string())
         });
     let _ = std::fs::remove_dir_all(&tmp);
@@ -862,8 +873,8 @@ impl DualityWindow {
         });
     }
 
-    /// Decodes the selected pair's stored image off the main thread, then
-    /// opens the crop dialog on it. The pair stays busy until the dialog
+    /// Decodes the selected pair's kept original (else its stored image) off
+    /// the main thread, then opens the crop dialog on it. The pair stays busy until the dialog
     /// closes without a crop, or the crop's replace ends.
     fn crop_selected(&self, variant: Variant) {
         let Some(object) = self.selected_pair() else {
@@ -875,8 +886,13 @@ impl DualityWindow {
         }
         let pair = object.pair();
         let entry = image_entry(&pair, variant);
-        let path = pair.dir.join(&entry.file);
+        let path = pair.crop_source_path(variant);
         let name = entry.original_name.clone();
+        // The stored crop box, only when the original it applies to exists.
+        let initial = pair
+            .source_path(variant)
+            .and_then(|_| pair.crop_box(variant))
+            .map(Rect::from);
         if !path.is_file() {
             self.toast(&format!("{name} is missing"));
             return;
@@ -900,19 +916,22 @@ impl DualityWindow {
                 window.toast(&format!("Couldn't open {name}"));
                 return;
             };
-            window.open_crop_dialog(&object, variant, size, &texture);
+            window.open_crop_dialog(&object, variant, size, &texture, initial);
         });
     }
 
     /// Opens the crop dialog for `object`'s `variant`, already marked busy.
+    /// `initial` is the stored crop box when the image is a kept original.
     fn open_crop_dialog(
         &self,
         object: &PairObject,
         variant: Variant,
         (width, height): (i32, i32),
         texture: &gdk::Texture,
+        initial: Option<Rect>,
     ) {
-        let dialog = CropDialog::new(texture, screen_ratio(self), None);
+        let has_source = initial.is_some();
+        let dialog = CropDialog::new(texture, screen_ratio(self), initial);
         let whole = Rect {
             x: 0,
             y: 0,
@@ -924,20 +943,24 @@ impl DualityWindow {
         let window = self.downgrade();
         let target = object.clone();
         let handed = handed_off.clone();
-        dialog.connect_cropped(move |_, rect, _destructive| {
-            // wired in S20 T6
-            if rect == whole {
+        dialog.connect_cropped(move |_, rect, destructive| {
+            let source = if rect != whole {
+                ReplaceSource::Crop {
+                    rect,
+                    keep_original: !destructive,
+                }
+            } else if has_source {
+                ReplaceSource::Restore
+            } else {
                 return; // Nothing to crop.
-            }
+            };
             let Some(window) = window.upgrade() else {
                 return;
             };
             handed.set(true);
             let object = target.clone();
             glib::spawn_future_local(async move {
-                window
-                    .run_replace(&object, variant, ReplaceSource::Crop(rect))
-                    .await;
+                window.run_replace(&object, variant, source).await;
             });
         });
         let window = self.downgrade();
@@ -957,7 +980,7 @@ impl DualityWindow {
         let id = object.id();
         let was_applied = object.applied();
         imp.replacing.borrow_mut().insert(id.clone());
-        if matches!(source, ReplaceSource::Crop(_)) {
+        if matches!(source, ReplaceSource::Crop { .. } | ReplaceSource::Restore) {
             imp.crop_variants.borrow_mut().insert(id.clone(), variant);
         }
         if self.selected_pair().as_ref() == Some(object) {
@@ -971,9 +994,17 @@ impl DualityWindow {
                     .and_then(|library| library.replace_image(&job_id, variant, &path))
                     .map_err(|err| err.to_string())
             }
-            ReplaceSource::Crop(rect) => open_library()
+            ReplaceSource::Crop {
+                rect,
+                keep_original,
+            } => open_library()
                 .map_err(|err| err.to_string())
-                .and_then(|library| replace_cropped(&library, &job_id, variant, rect)),
+                .and_then(|library| {
+                    replace_cropped(&library, &job_id, variant, rect, keep_original)
+                }),
+            ReplaceSource::Restore => open_library()
+                .and_then(|library| library.restore_original(&job_id, variant))
+                .map_err(|err| err.to_string()),
         })
         .await
         .unwrap_or_else(|_| Err("Replacing the image failed".to_owned()));
