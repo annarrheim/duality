@@ -270,6 +270,7 @@ mod imp {
                 glib::Propagation::Proceed
             });
             self.name_label.set_editable(true);
+            super::ellipsize_labels(&*self.name_label);
             self.name_label.connect_editing_notify(glib::clone!(
                 #[weak(rename_to = window)]
                 obj,
@@ -392,6 +393,20 @@ fn image_entry(pair: &Pair, variant: Variant) -> &ImageEntry {
     match variant {
         Variant::Light => &pair.manifest.light,
         Variant::Dark => &pair.manifest.dark,
+    }
+}
+
+/// Makes the display label inside `widget` (an `EditableLabel`) end in `…`
+/// when the text is wider than its `max-width-chars`, so a long name can't
+/// widen the details pane.
+fn ellipsize_labels(widget: &impl IsA<gtk::Widget>) {
+    let mut child = widget.first_child();
+    while let Some(w) = child {
+        if let Some(label) = w.downcast_ref::<gtk::Label>() {
+            label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        }
+        ellipsize_labels(&w);
+        child = w.next_sibling();
     }
 }
 

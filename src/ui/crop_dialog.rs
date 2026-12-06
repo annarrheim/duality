@@ -50,10 +50,12 @@ mod imp {
             }
             if down {
                 self.hint.set_label(HINT_SHIFT);
+                self.crop_button.set_label("Crop as original");
                 self.hint.add_css_class("warning");
                 self.hint.remove_css_class("dim-label");
             } else {
                 self.hint.set_label(HINT);
+                self.crop_button.set_label("Crop");
                 self.hint.remove_css_class("warning");
                 self.hint.add_css_class("dim-label");
             }
