@@ -257,7 +257,7 @@ None.
 1. [x] **Manifest v2 types and validation** — tier: sonnet — files: `src/core/library.rs` — uses: Interfaces, Data model — done when: `CropBox`, `SourceEntry`, `ImageEntry.source`, `required_version`, version 1–2 reading, the new validation, `write_manifest` setting the version, `Pair::source_path`/`crop_source_path`/`crop_box` exist and the manifest tests pass; existing tests still pass (fix struct literals).
 2. [x] **`add_with_sources`** — tier: sonnet — files: `src/core/library.rs` — uses: Interfaces, Key logic — done when: `add` delegates to it and its two tests pass.
 3. [x] **`replace_with_crop`, `restore_original`, `replace_image` drops the source** — tier: opus — files: `src/core/library.rs` — uses: Key logic, Errors and edge cases — done when: all `replace_*`, `restore_*`, `crop_source_path_*`, `remove_*` and `no_temp_files_*` tests pass.
-4. [ ] **Crop dialog: Ctrl tracking, hint, destructive style, `destructive` in the signal** — tier: sonnet — files: `src/ui/crop_dialog.rs`, `data/resources/ui/crop-dialog.ui` — uses: Design decisions, Key logic — done when: it builds, and by hand the hint and the Crop button react to Ctrl and the signal carries the flag. Check whether `gtk::current_event_state` is available and not deprecated; else use only the controller.
+4. [x] **Crop dialog: Ctrl tracking, hint, destructive style, `destructive` in the signal** — tier: sonnet — files: `src/ui/crop_dialog.rs`, `data/resources/ui/crop-dialog.ui` — uses: Design decisions, Key logic — done when: it builds, and by hand the hint and the Crop button react to Ctrl and the signal carries the flag. Check whether `gtk::current_event_state` is available and not deprecated; else use only the controller.
 5. [ ] **New Pair: `SlotCrop` and `add_with_sources`** — tier: sonnet — files: `src/ui/new_pair_dialog.rs` — uses: Interfaces, Key logic — done when: plain Crop stores the original, Ctrl stores only the crop, uncropped slots and Cancel behave as before, no temp files left.
 6. [ ] **Details pane: open on the original, `replace_with_crop`, restore** — tier: opus — files: `src/ui/window.rs` — uses: Key logic, Errors and edge cases — done when: AC2–AC4 pass by hand, S19's missing handling and the busy/spinner flow are unchanged, a failed crop leaves the pair as it was.
 7. [ ] **Docs** — tier: haiku — files: `AGENTS.md` (Storage and Wallpaper options rows), `README.md`, `docs/specs/17-*.md`, `docs/specs/18-*.md` (one-line notes), `docs/project-plan.md` — uses: Summary, Design decisions — done when: docs say the crop keeps the original unless Ctrl is held, with no concrete versions (see README rule).
@@ -273,7 +273,8 @@ None.
 - Re-crop thumbnails/other ratios, zoom, rotate → still out of scope (D11).
 
 ## Open questions
-- Does the installed GTK deprecate `gtk::current_event_state`? (Task 4 checks; the controller-only fallback is specified.)
+- ~~Does the installed GTK deprecate `gtk::current_event_state`?~~ Resolved in T4: gtk4-rs doesn't expose it, so the dialog uses only the key controller's tracked Ctrl state (reset on focus leave). Keyboard activation with Ctrl held works only when the dialog saw the Ctrl press.
 
 ## Changelog
 - 2026-12-06 — created. User decisions: both flows, Ctrl held when pressing Crop, manifest v2.
+- 2026-12-06 — T4: `current_event_state` is unavailable; Ctrl is read from the tracked controller state only.

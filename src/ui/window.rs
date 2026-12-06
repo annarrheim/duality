@@ -924,7 +924,8 @@ impl DualityWindow {
         let window = self.downgrade();
         let target = object.clone();
         let handed = handed_off.clone();
-        dialog.connect_cropped(move |_, rect| {
+        dialog.connect_cropped(move |_, rect, _destructive| {
+            // wired in S20 T6
             if rect == whole {
                 return; // Nothing to crop.
             }

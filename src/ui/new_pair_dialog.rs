@@ -440,7 +440,8 @@ impl NewPairDialog {
         });
         let dialog = CropDialog::new(&texture, screen_ratio(self), initial);
         let this = self.downgrade();
-        dialog.connect_cropped(move |_, rect| {
+        dialog.connect_cropped(move |_, rect, _destructive| {
+            // wired in S20 T5
             if let Some(this) = this.upgrade() {
                 this.apply_crop(slot, &path, &pixels, &texture, rect);
             }
