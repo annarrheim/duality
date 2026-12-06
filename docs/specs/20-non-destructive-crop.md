@@ -1,6 +1,6 @@
 # S20 — Non-destructive crop: spec
 
-_Last updated: 2026-12-06 · Plan: [project-plan.md](../project-plan.md#s20--non-destructive-crop) · Status: specced_
+_Last updated: 2026-12-06 · Plan: [project-plan.md](../project-plan.md#s20--non-destructive-crop) · Status: done_
 
 ## Summary
 Crop keeps the full original by default. The library stores the cropped file GNOME uses **and** the original, and the manifest records the crop box, so a saved pair can be re-cropped later from the original with its previous box. Holding **Shift** when pressing **Crop** in the crop dialog makes that crop destructive: only the cropped image is kept, as S17 and S18 do today. This applies to both flows (New Pair dialog and the details pane). The manifest goes to version 2 for pairs that keep an original (D12).
@@ -22,10 +22,10 @@ Crop keeps the full original by default. The library stores the cropped file GNO
 
 ## Acceptance criteria
 This step is new, so the criteria are defined here and copied to the plan.
-- [ ] AC1 — A plain **Crop** in the New Pair dialog stores the cropped image **and** the original copy; the slot, the wallpaper and the file GNOME uses are the cropped copy.
-- [ ] AC2 — A plain **Crop** on a saved pair keeps (or creates) the original, and re-opening Crop on that image shows the **original** with the previous box.
-- [ ] AC3 — **Shift held when pressing Crop** stores only the cropped image and removes any kept original, in both flows. While Shift is down the dialog shows a warning hint and the Crop button turns destructive.
-- [ ] AC4 — A crop covering the whole original on a pair that keeps one restores the original (the cropped copy and the record are removed). Replace with a new file also drops the old original.
+- [x] AC1 — A plain **Crop** in the New Pair dialog stores the cropped image **and** the original copy; the slot, the wallpaper and the file GNOME uses are the cropped copy.
+- [x] AC2 — A plain **Crop** on a saved pair keeps (or creates) the original, and re-opening Crop on that image shows the **original** with the previous box.
+- [x] AC3 — **Shift held when pressing Crop** stores only the cropped image and removes any kept original, in both flows. While Shift is down the dialog shows a warning hint and the Crop button turns destructive.
+- [x] AC4 — A crop covering the whole original on a pair that keeps one restores the original (the cropped copy and the record are removed). Replace with a new file also drops the old original.
 - [x] AC5 — Pairs created before this step (manifest v1) load and work unchanged; manifests are written as v1 unless an original is kept, and a pair is never left half-written (no temp files left on failure).
 - [x] AC6 — The four cargo checks pass; the new core code is unit-tested.
 
@@ -261,7 +261,7 @@ None.
 5. [x] **New Pair: `SlotCrop` and `add_with_sources`** — tier: sonnet — files: `src/ui/new_pair_dialog.rs` — uses: Interfaces, Key logic — done when: plain Crop stores the original, Shift stores only the crop, uncropped slots and Cancel behave as before, no temp files left.
 6. [x] **Details pane: open on the original, `replace_with_crop`, restore** — tier: opus — files: `src/ui/window.rs` — uses: Key logic, Errors and edge cases — done when: AC2–AC4 pass by hand, S19's missing handling and the busy/spinner flow are unchanged, a failed crop leaves the pair as it was.
 7. [x] **Docs** — tier: haiku — files: `AGENTS.md` (Storage and Wallpaper options rows), `README.md`, `docs/specs/17-*.md`, `docs/specs/18-*.md` (one-line notes), `docs/project-plan.md` — uses: Summary, Design decisions — done when: docs say the crop keeps the original unless Shift is held, with no concrete versions (see README rule).
-8. [ ] **Checks and hand-check** — tier: sonnet — files: — uses: Test plan — done when: the four cargo checks pass and the manual rows are done (say which were verified by hand).
+8. [x] **Checks and hand-check** — tier: sonnet — files: — uses: Test plan — done when: the four cargo checks pass and the manual rows are done (say which were verified by hand).
 
 ## Estimate
 2–3 person-days (new step; M-sized change touching library, two dialogs and docs). Within the 10-day cap, no split needed.
@@ -283,3 +283,4 @@ None.
 - 2026-12-06 — hand-check findings: pressing Shift alone must not switch modes. The Crop button no longer restyles; only the hint reacts. A crop is destructive only when Shift is down at the Crop click (the click gesture's modifier state; the tracked state is only the keyboard-activation fallback). Hint wording changed. Supersedes the "destructive Crop button" parts of AC3 and the dialog design.
 - 2026-12-06 — the modifier is **Shift**, not Ctrl (hand-check: Ctrl's state reached the dialog only on release on the user's keyboard). The dialog tracks Shift's own key press and release instead of the `modifiers` state. Earlier lines saying Ctrl mean Shift.
 - 2026-12-06 — hand-check findings: Shift now works. The Crop button reads "Crop as original" while Shift is held. The details-pane title (`name_label`) has `max-width-chars=24` and its inner label ends in … so a long name can't widen the pane.
+- 2026-12-06 — hand-checked by the user: AC1–AC4 and the manual rows pass (with Shift instead of Ctrl). Step done.

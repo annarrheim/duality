@@ -346,7 +346,7 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Estimate:** XS · 0.5–1 d
 
 ### S20 — Non-destructive crop
-- **Kind:** feature · **Milestone:** M6 · **Status:** in-progress · **Spec:** [20-non-destructive-crop.md](specs/20-non-destructive-crop.md)
+- **Kind:** feature · **Milestone:** M6 · **Status:** done · **Spec:** [20-non-destructive-crop.md](specs/20-non-destructive-crop.md)
 - **Goal:** Crop keeps the original and the crop box by default, so a saved pair can be re-cropped from the original. Holding Shift when pressing Crop discards the original (the S17/S18 behaviour).
 - **Scope:**
   - In: manifest v2 (`source` per image), `Library::add_with_sources`, `replace_with_crop`, `restore_original`, Shift handling and a hint in the crop dialog, both crop flows, docs
@@ -355,10 +355,10 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - **Brief refs:** §6 "Non-goals"
 - **Deliverables:** changes to `core::library`, `crop_dialog.rs`, `crop-dialog.ui`, `new_pair_dialog.rs`, `window.rs`, `AGENTS.md`, README
 - **Acceptance criteria:**
-  - [ ] Plain Crop in New Pair stores the cropped image and the original; the cropped copy is what GNOME uses
-  - [ ] Plain Crop on a saved pair keeps the original; Crop again opens the original with the previous box
-  - [ ] Shift held when pressing Crop keeps only the cropped image, in both flows, with a warning hint while Shift is down
-  - [ ] A whole-image crop restores the original; Replace drops the old original
+  - [x] Plain Crop in New Pair stores the cropped image and the original; the cropped copy is what GNOME uses
+  - [x] Plain Crop on a saved pair keeps the original; Crop again opens the original with the previous box
+  - [x] Shift held when pressing Crop keeps only the cropped image, in both flows, with a warning hint while Shift is down
+  - [x] A whole-image crop restores the original; Replace drops the old original
   - [x] Manifest v1 pairs load unchanged, and no temporary files are left (unit-tested)
   - [x] The four cargo checks pass
 - **Estimate:** S–M · 2–3 d
@@ -409,3 +409,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-05: S19 done; hand-checked by the user together with the S17 and S18 GUI criteria (all passed).
 - 2026-12-06: D12 (user request): S20 added and specced. Crop becomes non-destructive by default (original + crop box kept, manifest v2); Shift when pressing Crop discards the original. It amends S17 and S18.
 - 2026-12-06: S20 implemented (T1–T7) and reviewed; the core criteria and the cargo checks pass. It stays `in-progress` until the user hand-checks the GUI criteria (crop keeps the original, Shift discards it, re-crop, restore).
+- 2026-12-06: S20 done. Hand-checked by the user. Changed by hand-check: the modifier is Shift (not Ctrl), the Crop button reads "Crop as original" while it is held, and long pair names are ellipsized in the details pane. Not released yet; the version bump is deferred.
