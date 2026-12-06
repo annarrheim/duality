@@ -26,8 +26,8 @@ This step is new, so the criteria are defined here and copied to the plan.
 - [ ] AC2 — A plain **Crop** on a saved pair keeps (or creates) the original, and re-opening Crop on that image shows the **original** with the previous box.
 - [ ] AC3 — **Ctrl held when pressing Crop** stores only the cropped image and removes any kept original, in both flows. While Ctrl is down the dialog shows a warning hint and the Crop button turns destructive.
 - [ ] AC4 — A crop covering the whole original on a pair that keeps one restores the original (the cropped copy and the record are removed). Replace with a new file also drops the old original.
-- [ ] AC5 — Pairs created before this step (manifest v1) load and work unchanged; manifests are written as v1 unless an original is kept, and a pair is never left half-written (no temp files left on failure).
-- [ ] AC6 — The four cargo checks pass; the new core code is unit-tested.
+- [x] AC5 — Pairs created before this step (manifest v1) load and work unchanged; manifests are written as v1 unless an original is kept, and a pair is never left half-written (no temp files left on failure).
+- [x] AC6 — The four cargo checks pass; the new core code is unit-tested.
 
 ## Design
 
@@ -196,8 +196,8 @@ New Pair: `apply_crop(slot, .., rect, destructive)` stores `SlotCrop`. `add_crop
 | Plain Crop twice | Second crop starts from the original with the stored box; the previous cropped file is removed, the original is untouched |
 | Original file deleted by hand | `source_path` is `None`; Crop opens the stored image; next Crop drops the dead record (modes above) |
 | Ctrl pressed and released before clicking Crop | Not destructive |
-| Dialog loses focus with Ctrl down (Alt-Tab) | `ctrl_down` resets on focus leave; the click state still counts if Ctrl is down at the click |
-| Keyboard activation (Enter on Crop) with Ctrl held | Counts as destructive (event state) |
+| Dialog loses focus with Ctrl down (Alt-Tab) | `ctrl_down` resets on focus leave. Ctrl held since before the dialog had focus is **not** noticed until it is released and pressed again (no event state is available in gtk4-rs) |
+| Keyboard activation (Enter on Crop) with Ctrl held | Destructive only if the dialog saw the Ctrl press |
 | Crop on a pair whose other image has a source | Other image untouched |
 | Whole-image rect, no source | Nothing happens, as in S18 |
 | Whole-image rect, source present | `restore_original` (cropped file removed). Ctrl makes no difference |
@@ -278,3 +278,5 @@ None.
 ## Changelog
 - 2026-12-06 — created. User decisions: both flows, Ctrl held when pressing Crop, manifest v2.
 - 2026-12-06 — T4: `current_event_state` is unavailable; Ctrl is read from the tracked controller state only.
+- 2026-12-06 — review: edge-case table corrected for the controller-only Ctrl detection. Minor, accepted: if the original vanishes between opening the dialog and a whole-image restore, `restore_original` is a no-op and the toast still says updated. To confirm by hand: the hint flips on Ctrl press and back on release (Wayland modifier state).
+- 2026-12-06 — AC5 and AC6 verified (unit tests, four cargo checks). AC1–AC4 and the manual rows need a hand-check on a display.

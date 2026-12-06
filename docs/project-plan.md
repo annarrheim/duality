@@ -359,8 +359,8 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
   - [ ] Plain Crop on a saved pair keeps the original; Crop again opens the original with the previous box
   - [ ] Ctrl held when pressing Crop keeps only the cropped image, in both flows, with a warning hint while Ctrl is down
   - [ ] A whole-image crop restores the original; Replace drops the old original
-  - [ ] Manifest v1 pairs load unchanged, and no temporary files are left
-  - [ ] The four cargo checks pass
+  - [x] Manifest v1 pairs load unchanged, and no temporary files are left (unit-tested)
+  - [x] The four cargo checks pass
 - **Estimate:** S–M · 2–3 d
 
 ## Estimate summary
@@ -408,3 +408,4 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-05: S19 added and specced from the user's hand-check findings on S18 (missing-image handling). It supersedes S18's AC5 wording, and ships in v2.0.0 as well.
 - 2026-12-05: S19 done; hand-checked by the user together with the S17 and S18 GUI criteria (all passed).
 - 2026-12-06: D12 (user request): S20 added and specced. Crop becomes non-destructive by default (original + crop box kept, manifest v2); Ctrl when pressing Crop discards the original. It amends S17 and S18.
+- 2026-12-06: S20 implemented (T1–T7) and reviewed; the core criteria and the cargo checks pass. It stays `in-progress` until the user hand-checks the GUI criteria (crop keeps the original, Ctrl discards it, re-crop, restore).
