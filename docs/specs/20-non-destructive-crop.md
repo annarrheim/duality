@@ -59,7 +59,7 @@ The original keeps its name for the life of the pair; the cropped file gets a fr
 | Ctrl detection | Ctrl state tracked by a key controller on the dialog (`modifiers` signal) **or** `gtk::current_event_state()` at the click, whichever says Ctrl | Sticky "Ctrl at any time"; only the controller | The user wants "held when pressing Crop". The event state covers a Ctrl pressed while the dialog didn't have focus. `current_event_state` may be deprecated in the installed GTK: **verify**; the controller alone is the fallback |
 | Whole-image crop on a pair with an original | Restore the original (`restore_original`) | Write a full-size "cropped" copy | Nothing is left to crop; it also gives users a way back to the original |
 | Dangling original (file missing) | Treated as no original | Error | A broken extra file must not block crops; the stored file becomes the new source |
-| Wording | Hint: "Keeps the original so you can crop again. Hold Ctrl to keep only the cropped image." | Per-flow wording | One text is true in both flows |
+| Wording | Hint: "Hold Ctrl while cropping to use the cropped image as the original." (held: "You're holding Ctrl. The cropped image will be used as the original.") | Per-flow wording | One text is true in both flows |
 
 ### Files
 | Path | New / modified | Responsibility |
@@ -280,3 +280,4 @@ None.
 - 2026-12-06 — T4: `current_event_state` is unavailable; Ctrl is read from the tracked controller state only.
 - 2026-12-06 — review: edge-case table corrected for the controller-only Ctrl detection. Minor, accepted: if the original vanishes between opening the dialog and a whole-image restore, `restore_original` is a no-op and the toast still says updated. To confirm by hand: the hint flips on Ctrl press and back on release (Wayland modifier state).
 - 2026-12-06 — AC5 and AC6 verified (unit tests, four cargo checks). AC1–AC4 and the manual rows need a hand-check on a display.
+- 2026-12-06 — hand-check findings: pressing Ctrl alone must not switch modes. The Crop button no longer restyles; only the hint reacts. A crop is destructive only when Ctrl is down at the Crop click (the click gesture's modifier state; the tracked state is only the keyboard-activation fallback). Hint wording changed. Supersedes the "destructive Crop button" parts of AC3 and the dialog design.

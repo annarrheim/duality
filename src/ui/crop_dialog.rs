@@ -22,8 +22,8 @@ mod imp {
 
     use super::CropArea;
 
-    const HINT: &str =
-        "Keeps the original so you can crop again. Hold Ctrl to keep only the cropped image.";
+    const HINT: &str = "Hold Ctrl while cropping to use the cropped image as the original.";
+    const HINT_CTRL: &str = "You're holding Ctrl. The cropped image will be used as the original.";
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/crop-dialog.ui")]
@@ -36,27 +36,25 @@ mod imp {
         pub hint: TemplateChild<gtk::Label>,
         pub area: OnceCell<CropArea>,
         pub ctrl_down: Cell<bool>,
+        /// Ctrl state of the last pointer press on the Crop button, if any.
+        pub click_ctrl: Cell<Option<bool>>,
     }
 
     impl CropDialog {
-        /// Updates the hint text/style and the Crop button style for the Ctrl state.
+        /// Updates the hint text and style for the Ctrl state. Only the hint reacts:
+        /// pressing Ctrl alone changes nothing until Crop is clicked.
         pub fn set_ctrl(&self, down: bool) {
             if self.ctrl_down.replace(down) == down {
                 return;
             }
             if down {
-                self.hint
-                    .set_label("Ctrl held: only the cropped image will be kept.");
+                self.hint.set_label(HINT_CTRL);
                 self.hint.add_css_class("warning");
                 self.hint.remove_css_class("dim-label");
-                self.crop_button.remove_css_class("suggested-action");
-                self.crop_button.add_css_class("destructive-action");
             } else {
                 self.hint.set_label(HINT);
                 self.hint.remove_css_class("warning");
                 self.hint.add_css_class("dim-label");
-                self.crop_button.remove_css_class("destructive-action");
-                self.crop_button.add_css_class("suggested-action");
             }
         }
     }
@@ -79,7 +77,12 @@ mod imp {
         fn on_crop(&self) {
             if let Some(area) = self.area.get() {
                 let r = area.rect();
-                let destructive = self.ctrl_down.get();
+                // The click's own modifier state; keyboard activation has none, so
+                // it falls back to the tracked state.
+                let destructive = self
+                    .click_ctrl
+                    .take()
+                    .unwrap_or_else(|| self.ctrl_down.get());
                 self.obj()
                     .emit_by_name::<()>("cropped", &[&r.x, &r.y, &r.w, &r.h, &destructive]);
             }
@@ -119,6 +122,18 @@ mod imp {
                 glib::Propagation::Proceed
             });
             obj.add_controller(keys);
+            let press = gtk::GestureClick::new();
+            press.set_propagation_phase(gtk::PropagationPhase::Capture);
+            let weak = obj.downgrade();
+            press.connect_pressed(move |gesture, _, _, _| {
+                if let Some(dialog) = weak.upgrade() {
+                    let ctrl = gesture
+                        .current_event_state()
+                        .contains(gtk::gdk::ModifierType::CONTROL_MASK);
+                    dialog.imp().click_ctrl.set(Some(ctrl));
+                }
+            });
+            self.crop_button.add_controller(press);
             let focus = gtk::EventControllerFocus::new();
             let weak = obj.downgrade();
             focus.connect_leave(move |_| {
