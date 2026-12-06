@@ -141,3 +141,4 @@ None.
 - 2026-12-05 — T3: the buttons use `edit-cut-symbolic` (see Open questions). AC5: a missing image file leaves the button clickable and shows the toast "<name> is missing", rather than greying it out. Not yet run by hand: Task 4.
 - 2026-12-05 — T4: README updated. A spinner replaces the scissors icon on the busy variant's crop button (it also shows while the crop dialog is open). Hand check: the user confirmed in the snap that crop works and that images load from other drives. The other manual criteria (AC1–AC5, AC7 GUI parts) were not reported and remain unverified.
 - 2026-12-05 — AC5's missing-file behaviour is superseded by S19: the crop button is now disabled for a missing image, with a warning icon before it.
+- Superseded in part by S20 (docs/specs/20-non-destructive-crop.md): the library now keeps the original unless Shift is held.

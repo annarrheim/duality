@@ -10,7 +10,7 @@ Pick two images from disk, save them as a pair, and apply it. GNOME Shell then s
 
 - **Library gallery**: pairs are listed newest first, each with a split light/dark thumbnail.
 - **New Pair dialog**: name the pair and fill the Light and Dark slots with **Choose…** or by dragging images from Files.
-- **Crop**: **Crop…** under each slot cuts the image to your screen's aspect ratio, and the scissors button in the details pane crops a saved pair's image. The pair keeps only the cropped copy; your original file is untouched.
+- **Crop**: **Crop…** under each slot cuts the image to your screen's aspect ratio, and the scissors button in the details pane crops a saved pair's image. The pair keeps the cropped copy that GNOME uses, plus the full original, so you can crop it again later from the original. Your original file on disk is untouched. Hold Shift when you press **Crop** in the crop dialog to keep only the cropped copy. Cropping a saved pair back to the whole image restores the original, and **Replace** drops it. Kept originals use extra disk space.
 - **"Show in GNOME Settings"** and **"Apply after adding"** switches, both on by default.
 - **Details pane**: rename a pair (pencil button or double-click), toggle Show in GNOME Settings, replace or crop the light or dark image, Apply, or Delete.
 - **Missing images**: if an image file is deleted from disk, the details pane marks that image with a warning icon and a placeholder preview, and its crop button is disabled. Replace it to fix the pair.
@@ -176,7 +176,7 @@ sudo snap install --dangerous ./target/snap/duality_*_amd64.snap
 
 1. **Create a pair.** Click the **+** button (New Pair) or press Ctrl+N. Enter a name, then choose a light and a dark image with **Choose…** or drag them from Files onto the slots. Optionally click **Crop…** under a slot to cut the image to your screen's ratio. Click **Add to Library**.
 2. **Apply it.** Double-click its card, or select it and press Enter or click **Apply**. The pair is now the wallpaper, and GNOME picks the light or dark image with the system style. A toast offers **Undo**.
-3. **Manage it.** The details pane lets you rename a pair, change whether it shows in GNOME Settings, replace or crop either image, or delete it. Delete also shows an **Undo** toast for a few seconds before the files are removed.
+3. **Manage it.** The details pane lets you rename a pair, change whether it shows in GNOME Settings, replace or crop either image (a crop keeps the original, so it can be re-cropped), or delete it. Delete also shows an **Undo** toast for a few seconds before the files are removed.
 4. **Find it.** Press Ctrl+F and type part of the name.
 5. **Open from Files.** Right-click one or two images, choose **Open With Duality**, and the New Pair dialog opens with them filled in.
 

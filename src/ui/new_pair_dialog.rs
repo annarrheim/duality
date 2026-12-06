@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use duality::core::crop::{self, Rect};
 use duality::core::images;
-use duality::core::library::{Library, Pair};
+use duality::core::library::{Library, NewImage, Pair};
 use duality::core::wallpaper::GSettingsBackend;
 
 use super::crop_dialog::CropDialog;
@@ -32,7 +32,7 @@ mod imp {
     use glib::subclass::Signal;
     use gtk::glib;
 
-    use super::{DualityWindow, Rect};
+    use super::{DualityWindow, SlotCrop};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/new-pair-dialog.ui")]
@@ -84,8 +84,8 @@ mod imp {
         pub dark_path: RefCell<Option<PathBuf>>,
         pub light_pending: RefCell<Option<PathBuf>>,
         pub dark_pending: RefCell<Option<PathBuf>>,
-        pub light_crop: RefCell<Option<Rect>>,
-        pub dark_crop: RefCell<Option<Rect>>,
+        pub light_crop: RefCell<Option<SlotCrop>>,
+        pub dark_crop: RefCell<Option<SlotCrop>>,
         pub window: OnceCell<glib::WeakRef<DualityWindow>>,
     }
 
@@ -432,17 +432,19 @@ impl NewPairDialog {
 
     fn open_crop_dialog(&self, slot: Slot, path: PathBuf, pixels: Pixels, texture: gdk::Texture) {
         // Keep the previous box only if it still fits the image.
-        let initial = (*self.slot_parts(slot).crop.borrow()).filter(|r| {
-            r.x >= 0
-                && r.y >= 0
-                && r.x.saturating_add(r.w) <= pixels.width
-                && r.y.saturating_add(r.h) <= pixels.height
-        });
+        let initial = (*self.slot_parts(slot).crop.borrow())
+            .map(|c| c.rect)
+            .filter(|r| {
+                r.x >= 0
+                    && r.y >= 0
+                    && r.x.saturating_add(r.w) <= pixels.width
+                    && r.y.saturating_add(r.h) <= pixels.height
+            });
         let dialog = CropDialog::new(&texture, screen_ratio(self), initial);
         let this = self.downgrade();
-        dialog.connect_cropped(move |_, rect| {
+        dialog.connect_cropped(move |_, rect, destructive| {
             if let Some(this) = this.upgrade() {
-                this.apply_crop(slot, &path, &pixels, &texture, rect);
+                this.apply_crop(slot, &path, &pixels, &texture, rect, !destructive);
             }
         });
         dialog.present(Some(self));
@@ -457,6 +459,7 @@ impl NewPairDialog {
         pixels: &Pixels,
         full: &gdk::Texture,
         rect: Rect,
+        keep_original: bool,
     ) {
         let parts = self.slot_parts(slot);
         if parts.path.borrow().as_deref() != Some(path) {
@@ -495,7 +498,10 @@ impl NewPairDialog {
             }
             match cropped {
                 Ok(Ok(texture)) => {
-                    *parts.crop.borrow_mut() = Some(rect);
+                    *parts.crop.borrow_mut() = Some(SlotCrop {
+                        rect,
+                        keep_original,
+                    });
                     let chip = format!("{name} · {}×{} (cropped)", rect.w, rect.h);
                     this.show_preview(slot, &texture, &chip);
                 }
@@ -649,6 +655,13 @@ impl NewPairDialog {
     }
 }
 
+/// A pending crop of one slot and whether to keep the full original.
+#[derive(Debug, Clone, Copy)]
+pub struct SlotCrop {
+    pub rect: Rect,
+    pub keep_original: bool,
+}
+
 /// The widgets and state of one image slot.
 struct SlotParts<'a> {
     picture: &'a gtk::Picture,
@@ -657,12 +670,24 @@ struct SlotParts<'a> {
     button: &'a gtk::Button,
     crop_button: &'a gtk::Button,
     path: &'a RefCell<Option<PathBuf>>,
-    crop: &'a RefCell<Option<Rect>>,
+    crop: &'a RefCell<Option<SlotCrop>>,
 }
 
 fn file_name(path: &Path) -> String {
     path.file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+}
+
+fn new_image<'a>(
+    (src, crop): (&'a Path, Option<SlotCrop>),
+    baked: Option<&'a Path>,
+) -> NewImage<'a> {
+    NewImage {
+        path: baked.unwrap_or(src),
+        original: crop
+            .filter(|c| c.keep_original)
+            .map(|c| (src, c.rect.into())),
+    }
 }
 
 /// Adds the pair, first baking any crop into a copy in a temporary folder.
@@ -672,8 +697,8 @@ fn file_name(path: &Path) -> String {
 fn add_cropped(
     library: &Library,
     name: &str,
-    light: (&Path, Option<Rect>),
-    dark: (&Path, Option<Rect>),
+    light: (&Path, Option<SlotCrop>),
+    dark: (&Path, Option<SlotCrop>),
 ) -> Result<Pair, String> {
     if light.1.is_none() && dark.1.is_none() {
         return library
@@ -688,15 +713,21 @@ fn add_cropped(
         )
     })?;
     let result = (|| {
-        let source = |(path, crop): (&Path, Option<Rect>), sub: &str| match crop {
-            Some(rect) => crop::crop_to_file(path, rect, &tmp.join(sub)).map_err(|e| e.to_string()),
-            None => Ok(path.to_path_buf()),
-        };
         // Separate subfolders: the two files may share a name.
-        let light_src = source(light, "light")?;
-        let dark_src = source(dark, "dark")?;
+        let bake = |(path, crop): (&Path, Option<SlotCrop>), sub: &str| match crop {
+            Some(c) => crop::crop_to_file(path, c.rect, &tmp.join(sub))
+                .map(Some)
+                .map_err(|e| e.to_string()),
+            None => Ok(None),
+        };
+        let light_baked = bake(light, "light")?;
+        let dark_baked = bake(dark, "dark")?;
         library
-            .add(name, &light_src, &dark_src)
+            .add_with_sources(
+                name,
+                new_image(light, light_baked.as_deref()),
+                new_image(dark, dark_baked.as_deref()),
+            )
             .map_err(|e| e.to_string())
     })();
     let _ = std::fs::remove_dir_all(&tmp);

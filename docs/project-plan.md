@@ -1,6 +1,6 @@
 # Duality — plan
 
-_Last updated: 2026-12-05 · Brief: [project-brief.md](project-brief.md)_
+_Last updated: 2026-12-06 · Brief: [project-brief.md](project-brief.md)_
 
 ## Overview
 The biggest platform risk is settled: the Ubuntu background spike (S12) passed. So the plan goes straight into the MVP: apply a light/dark pair (S02), then make it survive deleted originals (S03). After that it builds the usable app (gallery, New Pair dialog, drag and drop), then GNOME Settings integration, and last the shippable v1 (`.deb`, polish). The CLI (S08), `.duality` archives (S09) and the Unsplash roadmap were dropped on 2026-12-04 to keep the app small (D8). One small, time-boxed spike on image formats (S13) runs before image intake is designed in S06. The work is one developer, in sequence. The only real parallelism was S06 next to S07.
@@ -19,6 +19,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | D9 | Snap distribution (user decision, 2026-12-04) | Add **S15**: a strict snap (`core26` + `gnome` extension, amd64) on the Snap Store and in the release zip, next to the `.deb`. `personal-files` plugs give write access to the real `~/.local/share/duality` and `gnome-background-properties`. Flatpak and PPA stay out. | Reaches users who install from App Center/the store and gets refreshes for free. Using the real-home folders keeps the Settings listing and one library shared with the `.deb`. |
 | D10 | Snap library location (user decision, 2026-12-04, after store review) | Inside the snap, the library lives in `$SNAP_USER_COMMON`, and the `wallpaper-library` plug is dropped (**S16**). Only `gnome-background-properties` keeps `personal-files`. This amends D9. | The store reviewer asked for it. The path is stable across refreshes, and Shell can read it. Sharing a library with the `.deb` wasn't needed. |
 | D11 | Image crop (user request, 2026-12-05) | Add **S17**: crop each image to the screen's aspect ratio in the New Pair dialog. The library stores only the cropped copy; the manifest doesn't change. This amends the "no image edits" non-goal for this crop only. | Photos rarely match the screen, and GNOME's own fit mode isn't wanted (no `picture-options`). A fixed ratio keeps the UI to one box. |
+| D12 | Non-destructive crop (user request, 2026-12-06) | Crop keeps the full original by default (**S20**): the library stores the cropped file GNOME uses plus the original and the crop box. Holding **Shift** when pressing Crop keeps only the cropped image. Applies to the New Pair dialog and saved pairs. Manifest v2 holds the original; a manifest is written as v2 only when an original is kept. This amends S17 and S18's "stored file is the cropped copy only". | Cropping shouldn't lose pixels by accident, and re-cropping should start from the original. Shift keeps the old, space-saving behaviour. |
 
 ## Milestones
 | Milestone | Outcome | Steps | Estimate |
@@ -29,7 +30,7 @@ The biggest platform risk is settled: the Ubuntu background spike (S12) passed. 
 | M3: platform citizen | Pairs listed in GNOME Settings | S07 (S08 dropped) | 2–3 d |
 | M4: shippable | Scope cut, `.deb`, polish and README | S14, S10, S11 (S09 dropped) | 6–11 d |
 | M5: Snap Store | Duality installs as a snap from the store | S15, S16 | 2.5–5 d |
-| M6: crop | Images can be cropped to the screen's ratio, before a pair is added and on saved pairs | S17, S18, S19 | 4.5–8 d |
+| M6: crop | Images can be cropped to the screen's ratio, before a pair is added and on saved pairs | S17, S18, S19, S20 | 6.5–11 d |
 
 ## Dependency graph
 ```mermaid
@@ -45,7 +46,7 @@ graph LR
   S14 --> S10 --> S11
   S11 --> S15 --> S16
   S06 --> S17
-  S16 --> S17 --> S18 --> S19
+  S16 --> S17 --> S18 --> S19 --> S20
 ```
 Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were dropped, D8.)
 
@@ -344,6 +345,24 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
   - [x] The four cargo checks pass; the card padding is applied (GUI parts of S19 not yet checked by hand)
 - **Estimate:** XS · 0.5–1 d
 
+### S20 — Non-destructive crop
+- **Kind:** feature · **Milestone:** M6 · **Status:** done · **Spec:** [20-non-destructive-crop.md](specs/20-non-destructive-crop.md)
+- **Goal:** Crop keeps the original and the crop box by default, so a saved pair can be re-cropped from the original. Holding Shift when pressing Crop discards the original (the S17/S18 behaviour).
+- **Scope:**
+  - In: manifest v2 (`source` per image), `Library::add_with_sources`, `replace_with_crop`, `restore_original`, Shift handling and a hint in the crop dialog, both crop flows, docs
+  - Out: a keyboard-only destructive switch, an explicit Restore button, other ratios, zoom and rotate
+- **Depends on:** S19
+- **Brief refs:** §6 "Non-goals"
+- **Deliverables:** changes to `core::library`, `crop_dialog.rs`, `crop-dialog.ui`, `new_pair_dialog.rs`, `window.rs`, `AGENTS.md`, README
+- **Acceptance criteria:**
+  - [x] Plain Crop in New Pair stores the cropped image and the original; the cropped copy is what GNOME uses
+  - [x] Plain Crop on a saved pair keeps the original; Crop again opens the original with the previous box
+  - [x] Shift held when pressing Crop keeps only the cropped image, in both flows, with a warning hint while Shift is down
+  - [x] A whole-image crop restores the original; Replace drops the old original
+  - [x] Manifest v1 pairs load unchanged, and no temporary files are left (unit-tested)
+  - [x] The four cargo checks pass
+- **Estimate:** S–M · 2–3 d
+
 ## Estimate summary
 - **Total:** 32–57 person-days (was 33–59 before S06 was narrowed), of which about 2–3 are already done (S00, most of S01, S12). The brief's core estimate is 30–53 days plus 1–2 already done. The plan is about 10% higher because of the image-format spike (S13) and because the per-stage numbers include their own testing time.
 - **Critical path:** S00 → S01 → S02 → S03 → S04 → S05 → S07 → S14 → S10 → S11. As a solo project this is almost the whole plan.
@@ -388,3 +407,6 @@ Can run in parallel: S13 ∥ anything before S06. S06 ∥ S07. (S08 and S09 were
 - 2026-12-05: S17 and S18 done and released together as v2.0.0 (version bumped). The user checked the snap build by hand: cropping works and images load from other drives. The pointer, Cancel and details-pane criteria were not reported checked and are left unticked in the plan and specs. Review fixes, the S17 spinner and the S18 icon (`edit-cut-symbolic`, no crop icon in Adwaita) are recorded in the specs.
 - 2026-12-05: S19 added and specced from the user's hand-check findings on S18 (missing-image handling). It supersedes S18's AC5 wording, and ships in v2.0.0 as well.
 - 2026-12-05: S19 done; hand-checked by the user together with the S17 and S18 GUI criteria (all passed).
+- 2026-12-06: D12 (user request): S20 added and specced. Crop becomes non-destructive by default (original + crop box kept, manifest v2); Shift when pressing Crop discards the original. It amends S17 and S18.
+- 2026-12-06: S20 implemented (T1–T7) and reviewed; the core criteria and the cargo checks pass. It stays `in-progress` until the user hand-checks the GUI criteria (crop keeps the original, Shift discards it, re-crop, restore).
+- 2026-12-06: S20 done. Hand-checked by the user. Changed by hand-check: the modifier is Shift (not Ctrl), the Crop button reads "Crop as original" while it is held, and long pair names are ellipsized in the details pane. Not released yet; the version bump is deferred.

@@ -75,6 +75,7 @@
                             <property name="spacing">6</property>
                             <child>
                               <object class="GtkEditableLabel" id="name_label">
+                                <property name="max-width-chars">24</property>
                                 <style>
                                   <class name="title-2"/>
                                 </style>
