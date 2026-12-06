@@ -22,8 +22,9 @@ mod imp {
 
     use super::CropArea;
 
-    const HINT: &str = "Hold Ctrl while cropping to use the cropped image as the original.";
-    const HINT_CTRL: &str = "You're holding Ctrl. The cropped image will be used as the original.";
+    const HINT: &str = "Hold Shift while cropping to use the cropped image as the original.";
+    const HINT_SHIFT: &str =
+        "You're holding Shift. The cropped image will be used as the original.";
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/io/github/annarrheim/Duality/ui/crop-dialog.ui")]
@@ -35,20 +36,20 @@ mod imp {
         #[template_child]
         pub hint: TemplateChild<gtk::Label>,
         pub area: OnceCell<CropArea>,
-        pub ctrl_down: Cell<bool>,
-        /// Ctrl state of the last pointer press on the Crop button, if any.
-        pub click_ctrl: Cell<Option<bool>>,
+        pub shift_down: Cell<bool>,
+        /// Shift state of the last pointer press on the Crop button, if any.
+        pub click_shift: Cell<Option<bool>>,
     }
 
     impl CropDialog {
-        /// Updates the hint text and style for the Ctrl state. Only the hint reacts:
-        /// pressing Ctrl alone changes nothing until Crop is clicked.
-        pub fn set_ctrl(&self, down: bool) {
-            if self.ctrl_down.replace(down) == down {
+        /// Updates the hint text and style for the Shift state. Only the hint reacts:
+        /// pressing Shift alone changes nothing until Crop is clicked.
+        pub fn set_shift(&self, down: bool) {
+            if self.shift_down.replace(down) == down {
                 return;
             }
             if down {
-                self.hint.set_label(HINT_CTRL);
+                self.hint.set_label(HINT_SHIFT);
                 self.hint.add_css_class("warning");
                 self.hint.remove_css_class("dim-label");
             } else {
@@ -80,9 +81,9 @@ mod imp {
                 // The click's own modifier state; keyboard activation has none, so
                 // it falls back to the tracked state.
                 let destructive = self
-                    .click_ctrl
+                    .click_shift
                     .take()
-                    .unwrap_or_else(|| self.ctrl_down.get());
+                    .unwrap_or_else(|| self.shift_down.get());
                 self.obj()
                     .emit_by_name::<()>("cropped", &[&r.x, &r.y, &r.w, &r.h, &destructive]);
             }
@@ -112,14 +113,26 @@ mod imp {
             let obj = self.obj();
             let keys = gtk::EventControllerKey::new();
             keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            // The key's own press and release, not the `modifiers` state: on some
+            // setups that state arrives one event late.
+            let is_shift =
+                |key: gtk::gdk::Key| matches!(key, gtk::gdk::Key::Shift_L | gtk::gdk::Key::Shift_R);
             let weak = obj.downgrade();
-            keys.connect_modifiers(move |_, state| {
-                if let Some(dialog) = weak.upgrade() {
-                    dialog
-                        .imp()
-                        .set_ctrl(state.contains(gtk::gdk::ModifierType::CONTROL_MASK));
+            keys.connect_key_pressed(move |_, key, _, _| {
+                if is_shift(key)
+                    && let Some(dialog) = weak.upgrade()
+                {
+                    dialog.imp().set_shift(true);
                 }
                 glib::Propagation::Proceed
+            });
+            let weak = obj.downgrade();
+            keys.connect_key_released(move |_, key, _, _| {
+                if is_shift(key)
+                    && let Some(dialog) = weak.upgrade()
+                {
+                    dialog.imp().set_shift(false);
+                }
             });
             obj.add_controller(keys);
             let press = gtk::GestureClick::new();
@@ -127,10 +140,10 @@ mod imp {
             let weak = obj.downgrade();
             press.connect_pressed(move |gesture, _, _, _| {
                 if let Some(dialog) = weak.upgrade() {
-                    let ctrl = gesture
+                    let shift = gesture
                         .current_event_state()
-                        .contains(gtk::gdk::ModifierType::CONTROL_MASK);
-                    dialog.imp().click_ctrl.set(Some(ctrl));
+                        .contains(gtk::gdk::ModifierType::SHIFT_MASK);
+                    dialog.imp().click_shift.set(Some(shift));
                 }
             });
             self.crop_button.add_controller(press);
@@ -138,7 +151,7 @@ mod imp {
             let weak = obj.downgrade();
             focus.connect_leave(move |_| {
                 if let Some(dialog) = weak.upgrade() {
-                    dialog.imp().set_ctrl(false);
+                    dialog.imp().set_shift(false);
                 }
             });
             obj.add_controller(focus);
