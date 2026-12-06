@@ -323,6 +323,15 @@ pub struct NewImage<'a> {
     pub original: Option<(&'a Path, CropBox)>,
 }
 
+/// How [`Library::replace_with_crop`] treats the full original.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CropMode {
+    /// Keep (or create) the original; the box is the one that made the cropped file.
+    KeepOriginal(CropBox),
+    /// Keep only the cropped file and remove any kept original.
+    DiscardOriginal,
+}
+
 /// A folder of stored pairs.
 #[derive(Debug)]
 pub struct Library {
@@ -623,26 +632,19 @@ impl Library {
         })
     }
 
-    /// Copies `src` into the pair under a new file name `<variant>-<n>.<ext>` (smallest free
-    /// `n >= 1`), so GNOME sees a new URI, then removes the old file.
-    ///
-    /// # Errors
-    /// `NotFound` for unknown ids, `ImageNotFound` if `src` is not a file, `Io` on failure.
-    pub fn replace_image(&self, id: &str, variant: Variant, src: &Path) -> Result<Pair> {
-        let mut pair = self.get(id)?;
-        if !src.is_file() {
-            return Err(LibraryError::ImageNotFound(src.to_path_buf()));
-        }
+    /// Copies `src` into `dir` under the first free name `<variant>-<n>.<ext>` (`n >= 1`),
+    /// through a temporary file and a rename. Returns the new file name.
+    fn copy_fresh(dir: &Path, variant: Variant, src: &Path) -> Result<String> {
         let mut n = 1_u32;
         let new_file = loop {
             let f = stored_name(src, &format!("{}-{n}", variant.as_str()));
-            if pair.dir.join(&f).symlink_metadata().is_err() {
+            if dir.join(&f).symlink_metadata().is_err() {
                 break f;
             }
             n += 1;
         };
-        let tmp = pair.dir.join(format!(".tmp-{new_file}"));
-        let dest = pair.dir.join(&new_file);
+        let tmp = dir.join(format!(".tmp-{new_file}"));
+        let dest = dir.join(&new_file);
         if let Err(e) = fs::copy(src, &tmp) {
             let _ = fs::remove_file(&tmp);
             return Err(io_err(&tmp)(e));
@@ -651,16 +653,120 @@ impl Library {
             let _ = fs::remove_file(&tmp);
             return Err(io_err(&dest)(e));
         }
-        let entry = match variant {
-            Variant::Light => &mut pair.manifest.light,
-            Variant::Dark => &mut pair.manifest.dark,
-        };
+        Ok(new_file)
+    }
+
+    fn entry_mut(manifest: &mut Manifest, variant: Variant) -> &mut ImageEntry {
+        match variant {
+            Variant::Light => &mut manifest.light,
+            Variant::Dark => &mut manifest.dark,
+        }
+    }
+
+    /// The entry's source, if its file exists in `dir` (a dangling record counts as none).
+    fn live_source(dir: &Path, entry: &ImageEntry) -> Option<SourceEntry> {
+        entry.source.clone().filter(|s| dir.join(&s.file).is_file())
+    }
+
+    /// Copies `src` into the pair under a new file name `<variant>-<n>.<ext>` (smallest free
+    /// `n >= 1`), so GNOME sees a new URI, then removes the old file and any kept original.
+    ///
+    /// # Errors
+    /// `NotFound` for unknown ids, `ImageNotFound` if `src` is not a file, `Io` on failure.
+    pub fn replace_image(&self, id: &str, variant: Variant, src: &Path) -> Result<Pair> {
+        let mut pair = self.get(id)?;
+        if !src.is_file() {
+            return Err(LibraryError::ImageNotFound(src.to_path_buf()));
+        }
+        // Checked before the copy: the new name may reuse a dangling source's name.
+        let live_src = Self::live_source(&pair.dir, pair.entry(variant));
+        let new_file = Self::copy_fresh(&pair.dir, variant, src)?;
+        let dest = pair.dir.join(&new_file);
+        let entry = Self::entry_mut(&mut pair.manifest, variant);
         let old_file = std::mem::replace(&mut entry.file, new_file);
         entry.original_name = file_name_lossy(src);
+        entry.source = None;
         if let Err(e) = Self::write_manifest(&pair.dir, &mut pair.manifest) {
             let _ = fs::remove_file(&dest);
             return Err(e);
         }
+        let _ = fs::remove_file(pair.dir.join(old_file));
+        if let Some(s) = live_src {
+            let _ = fs::remove_file(pair.dir.join(s.file));
+        }
+        Ok(pair)
+    }
+
+    /// Stores `cropped` as the new image of `variant` under a fresh `<variant>-<n>.<ext>`
+    /// name. With [`CropMode::KeepOriginal`] the kept original stays (or the old stored
+    /// image becomes it) with the given box; with [`CropMode::DiscardOriginal`] any kept
+    /// original is removed. A dangling original record is dropped in both modes.
+    ///
+    /// # Errors
+    /// `NotFound` for unknown ids, `ImageNotFound` if `cropped` is not a file, `Io` on
+    /// failure. On error the manifest and the old files are unchanged.
+    pub fn replace_with_crop(
+        &self,
+        id: &str,
+        variant: Variant,
+        cropped: &Path,
+        mode: CropMode,
+    ) -> Result<Pair> {
+        let mut pair = self.get(id)?;
+        if !cropped.is_file() {
+            return Err(LibraryError::ImageNotFound(cropped.to_path_buf()));
+        }
+        // Checked before the copy: the new name may reuse a dangling source's name.
+        let live_src = Self::live_source(&pair.dir, pair.entry(variant));
+        let new_file = Self::copy_fresh(&pair.dir, variant, cropped)?;
+        let dest = pair.dir.join(&new_file);
+        let entry = Self::entry_mut(&mut pair.manifest, variant);
+        let old_file = std::mem::replace(&mut entry.file, new_file);
+        let stale = match (mode, live_src) {
+            (CropMode::KeepOriginal(crop), Some(s)) => {
+                entry.source = Some(SourceEntry { file: s.file, crop });
+                vec![old_file]
+            }
+            (CropMode::KeepOriginal(crop), None) => {
+                entry.source = Some(SourceEntry {
+                    file: old_file,
+                    crop,
+                });
+                Vec::new()
+            }
+            (CropMode::DiscardOriginal, live) => {
+                entry.source = None;
+                std::iter::once(old_file)
+                    .chain(live.map(|s| s.file))
+                    .collect()
+            }
+        };
+        entry.original_name = file_name_lossy(cropped);
+        if let Err(e) = Self::write_manifest(&pair.dir, &mut pair.manifest) {
+            let _ = fs::remove_file(&dest);
+            return Err(e);
+        }
+        for file in stale {
+            let _ = fs::remove_file(pair.dir.join(file));
+        }
+        Ok(pair)
+    }
+
+    /// Makes the kept original of `variant` the stored image again and removes the cropped
+    /// file. Without a live original the pair is returned unchanged.
+    ///
+    /// # Errors
+    /// `NotFound` for unknown ids, `Io` on failure (the manifest and files are unchanged).
+    pub fn restore_original(&self, id: &str, variant: Variant) -> Result<Pair> {
+        let mut pair = self.get(id)?;
+        let Some(source) = Self::live_source(&pair.dir, pair.entry(variant)) else {
+            return Ok(pair);
+        };
+        let entry = Self::entry_mut(&mut pair.manifest, variant);
+        entry.original_name.clone_from(&source.file);
+        let old_file = std::mem::replace(&mut entry.file, source.file);
+        entry.source = None;
+        Self::write_manifest(&pair.dir, &mut pair.manifest)?;
         let _ = fs::remove_file(pair.dir.join(old_file));
         Ok(pair)
     }
@@ -1571,5 +1677,386 @@ mod tests {
             Err(LibraryError::ImageNotFound(p)) if p == missing
         ));
         assert_eq!(fs::read_dir(lib.pairs_dir()).unwrap().count(), before);
+    }
+
+    fn bytes(dir: &Path, name: &str, content: &[u8]) -> PathBuf {
+        let p = dir.join(name);
+        fs::write(&p, content).unwrap();
+        p
+    }
+
+    fn dir_names(dir: &Path) -> Vec<String> {
+        let mut v: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        v.sort();
+        v
+    }
+
+    fn box2() -> CropBox {
+        CropBox {
+            x: 0,
+            y: 3,
+            w: 32,
+            h: 18,
+        }
+    }
+
+    /// A pair whose light image keeps an original: light.jpg ("crop0") + light-orig.png ("full").
+    fn sourced_pair(td: &tempfile::TempDir, lib: &Library) -> Pair {
+        let full = bytes(td.path(), "full.png", b"full");
+        let cropped = bytes(td.path(), "c0.jpg", b"crop0");
+        let dark = bytes(td.path(), "d.jpg", b"dark");
+        lib.add_with_sources(
+            "x",
+            NewImage {
+                path: &cropped,
+                original: Some((&full, crop_box())),
+            },
+            NewImage {
+                path: &dark,
+                original: None,
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn replace_with_crop_keep_first_makes_old_file_the_source() {
+        let (td, lib) = open_tmp();
+        let full = bytes(td.path(), "full.jpg", b"full");
+        let dark = bytes(td.path(), "d.jpg", b"dark");
+        let pair = lib.add("x", &full, &dark).unwrap();
+        assert_eq!(pair.manifest.version, 1);
+        let cropped = bytes(td.path(), "cut.PNG", b"crop");
+        let p = lib
+            .replace_with_crop(
+                pair.id(),
+                Variant::Light,
+                &cropped,
+                CropMode::KeepOriginal(crop_box()),
+            )
+            .unwrap();
+        assert_eq!(p.manifest.version, 2);
+        assert_eq!(p.manifest.light.file, "light-1.png");
+        assert_eq!(p.manifest.light.original_name, "cut.PNG");
+        assert_eq!(
+            p.manifest.light.source,
+            Some(SourceEntry {
+                file: "light.jpg".to_owned(),
+                crop: crop_box()
+            })
+        );
+        assert_eq!(fs::read(p.light_path()).unwrap(), b"crop");
+        assert_eq!(fs::read(p.dir.join("light.jpg")).unwrap(), b"full");
+        assert_eq!(p.crop_source_path(Variant::Light), p.dir.join("light.jpg"));
+        assert_eq!(p.crop_box(Variant::Light), Some(crop_box()));
+        assert_eq!(p.manifest.dark, pair.manifest.dark);
+        assert_eq!(lib.get(pair.id()).unwrap(), p);
+        assert_eq!(read_version(&p), 2);
+    }
+
+    #[test]
+    fn replace_with_crop_keep_again_removes_previous_crop_keeps_source() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        let c1 = bytes(td.path(), "c1.jpg", b"crop1");
+        let p1 = lib
+            .replace_with_crop(
+                pair.id(),
+                Variant::Light,
+                &c1,
+                CropMode::KeepOriginal(box2()),
+            )
+            .unwrap();
+        assert_eq!(p1.manifest.light.file, "light-1.jpg");
+        let source = p1.manifest.light.source.clone().unwrap();
+        assert_eq!(source.file, "light-orig.png");
+        assert_eq!(source.crop, box2());
+        assert!(!p1.dir.join("light.jpg").exists());
+        assert_eq!(fs::read(p1.dir.join("light-orig.png")).unwrap(), b"full");
+        assert_eq!(fs::read(p1.light_path()).unwrap(), b"crop1");
+        assert_eq!(
+            dir_names(&p1.dir),
+            ["dark.jpg", "light-1.jpg", "light-orig.png", "manifest.json"]
+        );
+        assert_eq!(lib.get(pair.id()).unwrap(), p1);
+    }
+
+    #[test]
+    fn replace_with_crop_gives_a_new_file_name_each_time() {
+        let (td, lib) = open_tmp();
+        let pair = pair_in(&td, &lib);
+        let c = bytes(td.path(), "c.jpg", b"crop");
+        // Each crop gets a name that differs from the current one (GNOME sees a new URI);
+        // names freed by earlier crops may be reused, as in `replace_image`.
+        let mut previous = pair.manifest.light.file.clone();
+        let mut files = Vec::new();
+        for mode in [
+            CropMode::KeepOriginal(crop_box()),
+            CropMode::KeepOriginal(box2()),
+            CropMode::DiscardOriginal,
+            CropMode::KeepOriginal(crop_box()),
+        ] {
+            let p = lib
+                .replace_with_crop(pair.id(), Variant::Light, &c, mode)
+                .unwrap();
+            assert_ne!(p.manifest.light.file, previous);
+            assert!(p.light_path().is_file());
+            previous.clone_from(&p.manifest.light.file);
+            files.push(previous.clone());
+        }
+        assert_eq!(
+            files,
+            ["light-1.jpg", "light-2.jpg", "light-1.jpg", "light-2.jpg"]
+        );
+    }
+
+    #[test]
+    fn replace_with_crop_discard_removes_source_and_old_file() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        let c = bytes(td.path(), "c.jpg", b"crop1");
+        let p = lib
+            .replace_with_crop(pair.id(), Variant::Light, &c, CropMode::DiscardOriginal)
+            .unwrap();
+        assert_eq!(p.manifest.light.file, "light-1.jpg");
+        assert_eq!(p.manifest.light.source, None);
+        assert_eq!(p.manifest.version, 1);
+        assert_eq!(read_version(&p), 1);
+        assert_eq!(
+            dir_names(&p.dir),
+            ["dark.jpg", "light-1.jpg", "manifest.json"]
+        );
+        assert_eq!(p.source_path(Variant::Light), None);
+        assert_eq!(lib.get(pair.id()).unwrap(), p);
+    }
+
+    #[test]
+    fn replace_with_crop_discard_without_source_acts_like_replace_image() {
+        let (td, lib) = open_tmp();
+        let a = pair_in(&td, &lib);
+        let b = pair_in(&td, &lib);
+        let c = bytes(td.path(), "c.PNG", b"crop");
+        let pa = lib
+            .replace_with_crop(a.id(), Variant::Dark, &c, CropMode::DiscardOriginal)
+            .unwrap();
+        let pb = lib.replace_image(b.id(), Variant::Dark, &c).unwrap();
+        assert_eq!(pa.manifest.light, pb.manifest.light);
+        assert_eq!(pa.manifest.dark, pb.manifest.dark);
+        assert_eq!(pa.manifest.version, 1);
+        assert_eq!(dir_names(&pa.dir), dir_names(&pb.dir));
+    }
+
+    #[test]
+    fn replace_with_crop_with_missing_source_drops_the_record() {
+        // KeepOriginal: the old stored image becomes the new original.
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        fs::remove_file(pair.dir.join("light-orig.png")).unwrap();
+        let c = bytes(td.path(), "c.jpg", b"crop1");
+        let p = lib
+            .replace_with_crop(
+                pair.id(),
+                Variant::Light,
+                &c,
+                CropMode::KeepOriginal(box2()),
+            )
+            .unwrap();
+        assert_eq!(
+            p.manifest.light.source,
+            Some(SourceEntry {
+                file: "light.jpg".to_owned(),
+                crop: box2()
+            })
+        );
+        assert_eq!(fs::read(p.dir.join("light.jpg")).unwrap(), b"crop0");
+        assert_eq!(
+            dir_names(&p.dir),
+            ["dark.jpg", "light-1.jpg", "light.jpg", "manifest.json"]
+        );
+        assert_eq!(lib.get(pair.id()).unwrap(), p);
+
+        // DiscardOriginal: the record goes; its name is never removed.
+        let pair = sourced_pair(&td, &lib);
+        fs::remove_file(pair.dir.join("light-orig.png")).unwrap();
+        let p = lib
+            .replace_with_crop(pair.id(), Variant::Light, &c, CropMode::DiscardOriginal)
+            .unwrap();
+        assert_eq!(p.manifest.light.source, None);
+        assert_eq!(p.manifest.version, 1);
+        assert_eq!(
+            dir_names(&p.dir),
+            ["dark.jpg", "light-1.jpg", "manifest.json"]
+        );
+        assert_eq!(lib.get(pair.id()).unwrap(), p);
+    }
+
+    #[test]
+    fn replace_with_crop_missing_cropped_file_changes_nothing() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        let before = dir_names(&pair.dir);
+        let missing = td.path().join("missing.jpg");
+        for mode in [CropMode::KeepOriginal(box2()), CropMode::DiscardOriginal] {
+            assert!(matches!(
+                lib.replace_with_crop(pair.id(), Variant::Light, &missing, mode),
+                Err(LibraryError::ImageNotFound(p)) if p == missing
+            ));
+        }
+        assert_eq!(lib.get(pair.id()).unwrap(), pair);
+        assert_eq!(dir_names(&pair.dir), before);
+        let c = bytes(td.path(), "c.jpg", b"c");
+        assert!(matches!(
+            lib.replace_with_crop("nope", Variant::Light, &c, CropMode::DiscardOriginal),
+            Err(LibraryError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn replace_with_crop_manifest_failure_removes_new_file() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        // A directory in the way of the manifest's temporary file makes the write fail.
+        fs::create_dir(pair.dir.join(".manifest.json.tmp")).unwrap();
+        fs::write(pair.dir.join(".manifest.json.tmp").join("x"), "x").unwrap();
+        let c = bytes(td.path(), "c.jpg", b"c");
+        assert!(
+            lib.replace_with_crop(
+                pair.id(),
+                Variant::Light,
+                &c,
+                CropMode::KeepOriginal(box2())
+            )
+            .is_err()
+        );
+        fs::remove_dir_all(pair.dir.join(".manifest.json.tmp")).unwrap();
+        assert_eq!(lib.get(pair.id()).unwrap(), pair);
+        assert_eq!(
+            dir_names(&pair.dir),
+            ["dark.jpg", "light-orig.png", "light.jpg", "manifest.json"]
+        );
+    }
+
+    #[test]
+    fn restore_original_brings_back_source_and_removes_crop() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        let p = lib.restore_original(pair.id(), Variant::Light).unwrap();
+        assert_eq!(p.manifest.light.file, "light-orig.png");
+        assert_eq!(p.manifest.light.original_name, "light-orig.png");
+        assert_eq!(p.manifest.light.source, None);
+        assert_eq!(p.manifest.version, 1);
+        assert_eq!(read_version(&p), 1);
+        assert_eq!(fs::read(p.light_path()).unwrap(), b"full");
+        assert_eq!(
+            dir_names(&p.dir),
+            ["dark.jpg", "light-orig.png", "manifest.json"]
+        );
+        assert_eq!(lib.get(pair.id()).unwrap(), p);
+        assert!(matches!(
+            lib.restore_original("nope", Variant::Light),
+            Err(LibraryError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn restore_original_without_source_is_a_no_op() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        let before = dir_names(&pair.dir);
+        assert_eq!(
+            lib.restore_original(pair.id(), Variant::Dark).unwrap(),
+            pair
+        );
+        assert_eq!(dir_names(&pair.dir), before);
+        // A dangling original is no original.
+        fs::remove_file(pair.dir.join("light-orig.png")).unwrap();
+        assert_eq!(
+            lib.restore_original(pair.id(), Variant::Light).unwrap(),
+            pair
+        );
+        assert!(pair.light_path().is_file());
+    }
+
+    #[test]
+    fn replace_image_drops_the_source_file() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        let new = bytes(td.path(), "new.png", b"new");
+        let p = lib.replace_image(pair.id(), Variant::Light, &new).unwrap();
+        assert_eq!(p.manifest.light.file, "light-1.png");
+        assert_eq!(p.manifest.light.source, None);
+        assert_eq!(p.manifest.version, 1);
+        assert_eq!(read_version(&p), 1);
+        assert_eq!(
+            dir_names(&p.dir),
+            ["dark.jpg", "light-1.png", "manifest.json"]
+        );
+        assert_eq!(lib.get(pair.id()).unwrap(), p);
+    }
+
+    #[test]
+    fn crop_source_path_falls_back_to_stored_file() {
+        let (td, lib) = open_tmp();
+        let plain = pair_in(&td, &lib);
+        assert_eq!(plain.crop_source_path(Variant::Light), plain.light_path());
+        assert_eq!(plain.crop_box(Variant::Light), None);
+        let pair = sourced_pair(&td, &lib);
+        assert_eq!(
+            pair.crop_source_path(Variant::Light),
+            pair.dir.join("light-orig.png")
+        );
+        assert_eq!(pair.crop_source_path(Variant::Dark), pair.dark_path());
+        fs::remove_file(pair.dir.join("light-orig.png")).unwrap();
+        let pair = lib.get(pair.id()).unwrap();
+        assert_eq!(pair.crop_source_path(Variant::Light), pair.light_path());
+        assert_eq!(pair.crop_box(Variant::Light), None);
+    }
+
+    #[test]
+    fn remove_deletes_originals() {
+        let (td, lib) = open_tmp();
+        let pair = sourced_pair(&td, &lib);
+        assert!(pair.dir.join("light-orig.png").is_file());
+        lib.remove(pair.id()).unwrap();
+        assert!(!pair.dir.exists());
+        assert_eq!(dir_names(&lib.pairs_dir()).len(), 0);
+    }
+
+    #[test]
+    fn no_temp_files_left_after_each_operation() {
+        let (td, lib) = open_tmp();
+        let no_tmp = |dir: &Path| {
+            let left: Vec<_> = dir_names(dir)
+                .into_iter()
+                .filter(|n| n.starts_with('.'))
+                .collect();
+            assert!(left.is_empty(), "{left:?}");
+        };
+        let pair = sourced_pair(&td, &lib);
+        no_tmp(&lib.pairs_dir());
+        no_tmp(&pair.dir);
+        let c = bytes(td.path(), "c.jpg", b"c");
+        let missing = td.path().join("missing.jpg");
+        let id = pair.id();
+        lib.replace_with_crop(id, Variant::Light, &c, CropMode::KeepOriginal(box2()))
+            .unwrap();
+        no_tmp(&pair.dir);
+        lib.replace_with_crop(id, Variant::Dark, &c, CropMode::KeepOriginal(box2()))
+            .unwrap();
+        no_tmp(&pair.dir);
+        let _ = lib.replace_with_crop(id, Variant::Light, &missing, CropMode::DiscardOriginal);
+        no_tmp(&pair.dir);
+        lib.restore_original(id, Variant::Dark).unwrap();
+        no_tmp(&pair.dir);
+        lib.replace_with_crop(id, Variant::Light, &c, CropMode::DiscardOriginal)
+            .unwrap();
+        no_tmp(&pair.dir);
+        lib.replace_image(id, Variant::Dark, &c).unwrap();
+        no_tmp(&pair.dir);
+        lib.remove(id).unwrap();
+        no_tmp(&lib.pairs_dir());
     }
 }
