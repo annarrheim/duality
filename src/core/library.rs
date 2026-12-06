@@ -6,11 +6,14 @@ use std::path::{Path, PathBuf};
 use gio::glib;
 use serde::{Deserialize, Serialize};
 
+use crate::core::crop;
 use crate::core::gnome_props;
 use crate::core::wallpaper::{WallpaperBackend, WallpaperError};
 
-/// The only manifest version this build reads and writes.
-pub const MANIFEST_VERSION: u32 = 1;
+/// The highest manifest version this build reads and writes.
+pub const MANIFEST_VERSION: u32 = 2;
+/// The lowest manifest version this build reads.
+pub const MANIFEST_VERSION_MIN: u32 = 1;
 /// File name of the manifest inside a pair folder.
 pub const MANIFEST_FILE: &str = "manifest.json";
 
@@ -69,11 +72,55 @@ fn io_message(path: &Path, source: &std::io::Error) -> String {
 
 pub type Result<T, E = LibraryError> = std::result::Result<T, E>;
 
+/// The crop box in pixels of the *oriented* original (same space as [`crop::Rect`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CropBox {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl From<crop::Rect> for CropBox {
+    fn from(r: crop::Rect) -> Self {
+        Self {
+            x: r.x,
+            y: r.y,
+            w: r.w,
+            h: r.h,
+        }
+    }
+}
+
+impl From<CropBox> for crop::Rect {
+    fn from(b: CropBox) -> Self {
+        Self {
+            x: b.x,
+            y: b.y,
+            w: b.w,
+            h: b.h,
+        }
+    }
+}
+
+/// The kept original of a cropped image and the box that produced the stored file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceEntry {
+    pub file: String,
+    pub crop: CropBox,
+}
+
 /// One stored image of a pair.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImageEntry {
     pub file: String,
     pub original_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<SourceEntry>,
+}
+
+fn valid_file_name(file: &str) -> bool {
+    !(file.is_empty() || file.starts_with('.') || file.contains(['/', '\\']))
 }
 
 /// The `manifest.json` of a pair.
@@ -93,21 +140,53 @@ impl Manifest {
     ///
     /// # Errors
     /// `InvalidManifest` if the JSON is malformed or incomplete, and
-    /// `UnsupportedVersion` if `version` is not [`MANIFEST_VERSION`].
+    /// `UnsupportedVersion` if `version` is outside
+    /// [`MANIFEST_VERSION_MIN`]..=[`MANIFEST_VERSION`]. Also `InvalidManifest` for a `source`
+    /// in a v1 manifest, bad or repeated file names, or a bad crop box.
     pub fn from_json(json: &str) -> Result<Self> {
         let manifest: Self =
             serde_json::from_str(json).map_err(|e| LibraryError::InvalidManifest(e.to_string()))?;
-        if manifest.version != MANIFEST_VERSION {
+        if !(MANIFEST_VERSION_MIN..=MANIFEST_VERSION).contains(&manifest.version) {
             return Err(LibraryError::UnsupportedVersion(manifest.version));
         }
-        for file in [&manifest.light.file, &manifest.dark.file] {
-            if file.is_empty() || file.starts_with('.') || file.contains(['/', '\\']) {
-                return Err(LibraryError::InvalidManifest(
-                    "invalid image file name".to_owned(),
-                ));
+        let invalid = |m: &str| Err(LibraryError::InvalidManifest(m.to_owned()));
+        let mut names: Vec<&str> = Vec::new();
+        for entry in [&manifest.light, &manifest.dark] {
+            if !valid_file_name(&entry.file) {
+                return invalid("invalid image file name");
+            }
+            names.push(&entry.file);
+        }
+        for entry in [&manifest.light, &manifest.dark] {
+            let Some(source) = &entry.source else {
+                continue;
+            };
+            if manifest.version < 2 {
+                return invalid("source needs manifest version 2");
+            }
+            if !valid_file_name(&source.file) {
+                return invalid("invalid source file name");
+            }
+            if names.contains(&source.file.as_str()) {
+                return invalid("source file name repeated");
+            }
+            names.push(&source.file);
+            let c = source.crop;
+            if c.w < 1 || c.h < 1 || c.x < 0 || c.y < 0 {
+                return invalid("invalid crop box");
             }
         }
         Ok(manifest)
+    }
+
+    /// 2 if any image has a source, else 1.
+    #[must_use]
+    pub fn required_version(&self) -> u32 {
+        if self.light.source.is_some() || self.dark.source.is_some() {
+            2
+        } else {
+            1
+        }
     }
 
     /// Pretty-printed JSON.
@@ -166,6 +245,34 @@ impl Pair {
         self.dir.join(&self.manifest.dark.file)
     }
 
+    fn entry(&self, variant: Variant) -> &ImageEntry {
+        match variant {
+            Variant::Light => &self.manifest.light,
+            Variant::Dark => &self.manifest.dark,
+        }
+    }
+
+    /// The kept original of `variant`, if the manifest has one *and* the file exists.
+    #[must_use]
+    pub fn source_path(&self, variant: Variant) -> Option<PathBuf> {
+        let path = self.dir.join(&self.entry(variant).source.as_ref()?.file);
+        path.is_file().then_some(path)
+    }
+
+    /// The file the crop dialog should open: `source_path`, else the stored image.
+    #[must_use]
+    pub fn crop_source_path(&self, variant: Variant) -> PathBuf {
+        self.source_path(variant)
+            .unwrap_or_else(|| self.dir.join(&self.entry(variant).file))
+    }
+
+    /// The stored crop box when `source_path` is `Some`.
+    #[must_use]
+    pub fn crop_box(&self, variant: Variant) -> Option<CropBox> {
+        self.source_path(variant)?;
+        self.entry(variant).source.as_ref().map(|s| s.crop)
+    }
+
     /// Sum of the sizes of the regular files in `dir`.
     ///
     /// # Errors
@@ -205,6 +312,15 @@ pub fn slugify(name: &str) -> String {
     } else {
         slug.to_owned()
     }
+}
+
+/// One image handed to [`Library::add_with_sources`].
+#[derive(Debug, Clone, Copy)]
+pub struct NewImage<'a> {
+    /// The file to use as wallpaper (the cropped file if cropped).
+    pub path: &'a Path,
+    /// The full original to keep, and the box that made `path`.
+    pub original: Option<(&'a Path, CropBox)>,
 }
 
 /// A folder of stored pairs.
@@ -359,7 +475,29 @@ impl Library {
     /// # Errors
     /// `ImageNotFound` if a source is not a file, `Io` on any file-system failure.
     pub fn add(&self, name: &str, light_src: &Path, dark_src: &Path) -> Result<Pair> {
-        for src in [light_src, dark_src] {
+        let plain = |path| NewImage {
+            path,
+            original: None,
+        };
+        self.add_with_sources(name, plain(light_src), plain(dark_src))
+    }
+
+    /// Like [`add`](Self::add), and also keeps each image's full original when given.
+    /// `path` is stored as `<variant>.<ext>` and the original as `<variant>-orig.<ext>`.
+    ///
+    /// # Errors
+    /// `ImageNotFound` if a file is not a file, `Io` on any file-system failure.
+    pub fn add_with_sources(
+        &self,
+        name: &str,
+        light: NewImage<'_>,
+        dark: NewImage<'_>,
+    ) -> Result<Pair> {
+        for src in [light.path, dark.path]
+            .into_iter()
+            .chain(light.original.map(|o| o.0))
+            .chain(dark.original.map(|o| o.0))
+        {
             if !src.is_file() {
                 return Err(LibraryError::ImageNotFound(src.to_path_buf()));
             }
@@ -375,7 +513,7 @@ impl Library {
         let tmp = pairs_dir.join(format!(".tmp-{id}"));
         // Failing here means the folder is not ours: leave it alone.
         fs::create_dir(&tmp).map_err(io_err(&tmp))?;
-        let result = Self::write_pair(&pairs_dir, &tmp, &id, name, light_src, dark_src);
+        let result = Self::write_pair(&pairs_dir, &tmp, &id, name, &light, &dark);
         if result.is_err() {
             let _ = fs::remove_dir_all(&tmp);
         }
@@ -387,38 +525,50 @@ impl Library {
         tmp: &Path,
         id: &str,
         name: &str,
-        light_src: &Path,
-        dark_src: &Path,
+        light: &NewImage<'_>,
+        dark: &NewImage<'_>,
     ) -> Result<Pair> {
-        let light_file = stored_name(light_src, "light");
-        let dark_file = stored_name(dark_src, "dark");
-        for (src, file) in [(light_src, &light_file), (dark_src, &dark_file)] {
-            let dest = tmp.join(file);
-            fs::copy(src, &dest).map_err(io_err(&dest))?;
+        let mut entries = Vec::new();
+        for (image, variant) in [(light, "light"), (dark, "dark")] {
+            let file = stored_name(image.path, variant);
+            let dest = tmp.join(&file);
+            fs::copy(image.path, &dest).map_err(io_err(&dest))?;
+            let source = match image.original {
+                Some((orig, crop)) => {
+                    let file = stored_name(orig, &format!("{variant}-orig"));
+                    let dest = tmp.join(&file);
+                    fs::copy(orig, &dest).map_err(io_err(&dest))?;
+                    Some(SourceEntry { file, crop })
+                }
+                None => None,
+            };
+            entries.push(ImageEntry {
+                file,
+                original_name: file_name_lossy(image.path),
+                source,
+            });
         }
+        let dark_entry = entries.pop().expect("two entries");
+        let light_entry = entries.pop().expect("two entries");
         let name = name.trim();
         let name = if name.is_empty() {
-            light_src
+            light
+                .path
                 .file_stem()
                 .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
         } else {
             name.to_owned()
         };
-        let manifest = Manifest {
-            version: MANIFEST_VERSION,
+        let mut manifest = Manifest {
+            version: 1,
             id: id.to_owned(),
             name,
             created: jiff::Timestamp::now(),
-            light: ImageEntry {
-                file: light_file,
-                original_name: file_name_lossy(light_src),
-            },
-            dark: ImageEntry {
-                file: dark_file,
-                original_name: file_name_lossy(dark_src),
-            },
+            light: light_entry,
+            dark: dark_entry,
             show_in_settings: true,
         };
+        manifest.version = manifest.required_version();
         let manifest_path = tmp.join(MANIFEST_FILE);
         fs::write(&manifest_path, manifest.to_json()).map_err(io_err(&manifest_path))?;
         let dir = pairs_dir.join(id);
@@ -427,7 +577,8 @@ impl Library {
     }
 
     /// Writes the manifest atomically: a temporary file, then a rename over `manifest.json`.
-    fn write_manifest(dir: &Path, manifest: &Manifest) -> Result<()> {
+    fn write_manifest(dir: &Path, manifest: &mut Manifest) -> Result<()> {
+        manifest.version = manifest.required_version();
         let tmp = dir.join(".manifest.json.tmp");
         let dest = dir.join(MANIFEST_FILE);
         let result = fs::write(&tmp, manifest.to_json())
@@ -442,7 +593,7 @@ impl Library {
     fn update(&self, id: &str, f: impl FnOnce(&mut Manifest) -> Result<()>) -> Result<Pair> {
         let mut pair = self.get(id)?;
         f(&mut pair.manifest)?;
-        Self::write_manifest(&pair.dir, &pair.manifest)?;
+        Self::write_manifest(&pair.dir, &mut pair.manifest)?;
         Ok(pair)
     }
 
@@ -506,7 +657,7 @@ impl Library {
         };
         let old_file = std::mem::replace(&mut entry.file, new_file);
         entry.original_name = file_name_lossy(src);
-        if let Err(e) = Self::write_manifest(&pair.dir, &pair.manifest) {
+        if let Err(e) = Self::write_manifest(&pair.dir, &mut pair.manifest) {
             let _ = fs::remove_file(&dest);
             return Err(e);
         }
@@ -691,10 +842,10 @@ mod tests {
 
     #[test]
     fn other_version_is_unsupported() {
-        let json = EXAMPLE.replace("\"version\": 1", "\"version\": 2");
+        let json = EXAMPLE.replace("\"version\": 1", "\"version\": 3");
         assert!(matches!(
             Manifest::from_json(&json),
-            Err(LibraryError::UnsupportedVersion(2))
+            Err(LibraryError::UnsupportedVersion(3))
         ));
     }
 
@@ -795,7 +946,7 @@ mod tests {
     fn list_skips_bad_pairs() {
         let (_td, lib) = open_tmp();
         write_manifest(&lib, "good", "2026-01-01T00:00:00Z", 1);
-        write_manifest(&lib, "v2", "2026-01-01T00:00:00Z", 2);
+        write_manifest(&lib, "v3", "2026-01-01T00:00:00Z", 3);
         let bad = lib.pairs_dir().join("bad");
         fs::create_dir_all(&bad).unwrap();
         fs::write(bad.join(MANIFEST_FILE), "not json").unwrap();
@@ -1192,5 +1343,233 @@ mod tests {
         lib.sync_gnome_properties().unwrap();
         assert!(props.join("duality-dir.xml").is_dir());
         assert!(!props.join("duality-orphan.xml").exists());
+    }
+
+    const SRC_JSON: &str =
+        r#""source": { "file": "light-orig.jpg", "crop": { "x": 1, "y": 0, "w": 16, "h": 9 } }"#;
+
+    fn v2_json() -> String {
+        EXAMPLE.replace("\"version\": 1", "\"version\": 2").replace(
+            "\"original_name\": \"alpine-day.jpg\"",
+            &format!("\"original_name\": \"alpine-day.jpg\", {SRC_JSON}"),
+        )
+    }
+
+    fn invalid(json: &str) -> bool {
+        matches!(
+            Manifest::from_json(json),
+            Err(LibraryError::InvalidManifest(_))
+        )
+    }
+
+    #[test]
+    fn manifest_v1_without_source_loads() {
+        let m = Manifest::from_json(EXAMPLE).unwrap();
+        assert_eq!(m.version, 1);
+        assert_eq!(m.light.source, None);
+        assert_eq!(m.required_version(), 1);
+        assert!(!m.to_json().contains("source"));
+    }
+
+    #[test]
+    fn manifest_v2_source_round_trips() {
+        let m = Manifest::from_json(&v2_json()).unwrap();
+        let s = m.light.source.clone().unwrap();
+        assert_eq!(s.file, "light-orig.jpg");
+        assert_eq!(
+            s.crop,
+            CropBox {
+                x: 1,
+                y: 0,
+                w: 16,
+                h: 9
+            }
+        );
+        assert_eq!(m.dark.source, None);
+        assert_eq!(m.required_version(), 2);
+        assert_eq!(Manifest::from_json(&m.to_json()).unwrap(), m);
+        let rect: crop::Rect = s.crop.into();
+        assert_eq!(CropBox::from(rect), s.crop);
+    }
+
+    #[test]
+    fn manifest_v1_with_source_is_invalid() {
+        let json = v2_json().replace("\"version\": 2", "\"version\": 1");
+        assert!(invalid(&json));
+    }
+
+    #[test]
+    fn manifest_v3_is_unsupported() {
+        let json = v2_json().replace("\"version\": 2", "\"version\": 3");
+        assert!(matches!(
+            Manifest::from_json(&json),
+            Err(LibraryError::UnsupportedVersion(3))
+        ));
+        let json = v2_json().replace("\"version\": 2", "\"version\": 0");
+        assert!(matches!(
+            Manifest::from_json(&json),
+            Err(LibraryError::UnsupportedVersion(0))
+        ));
+    }
+
+    #[test]
+    fn manifest_rejects_bad_source_name_and_box() {
+        for bad in ["../x", "a\\\\b", ".h", "", "light.jpg", "dark.jpg"] {
+            let json = v2_json().replace("light-orig.jpg", bad);
+            assert!(invalid(&json), "{bad}");
+        }
+        // Equal to the other image's source.
+        let both = v2_json().replace(
+            "\"original_name\": \"alpine-night.jpg\"",
+            &format!("\"original_name\": \"n\", {SRC_JSON}"),
+        );
+        assert!(invalid(&both));
+        for (from, to) in [
+            ("\"w\": 16", "\"w\": 0"),
+            ("\"h\": 9", "\"h\": 0"),
+            ("\"x\": 1", "\"x\": -1"),
+            ("\"y\": 0", "\"y\": -1"),
+        ] {
+            assert!(invalid(&v2_json().replace(from, to)), "{to}");
+        }
+    }
+
+    fn crop_box() -> CropBox {
+        CropBox {
+            x: 2,
+            y: 0,
+            w: 16,
+            h: 9,
+        }
+    }
+
+    fn read_version(pair: &Pair) -> u32 {
+        let json = fs::read_to_string(pair.dir.join(MANIFEST_FILE)).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        u32::try_from(v["version"].as_u64().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn written_version_is_1_without_source_2_with() {
+        let (td, lib) = open_tmp();
+        let plain = pair_in(&td, &lib);
+        assert_eq!(read_version(&plain), 1);
+        lib.rename(plain.id(), "y").unwrap();
+        assert_eq!(read_version(&plain), 1);
+
+        let img = |path| NewImage {
+            path,
+            original: None,
+        };
+        let full = src(td.path(), "full.png");
+        let cropped = src(td.path(), "c.png");
+        let with = lib
+            .add_with_sources(
+                "w",
+                NewImage {
+                    path: &cropped,
+                    original: Some((&full, crop_box())),
+                },
+                img(&src(td.path(), "d.jpg")),
+            )
+            .unwrap();
+        assert_eq!(read_version(&with), 2);
+        assert_eq!(lib.rename(with.id(), "z").unwrap().manifest.version, 2);
+        assert_eq!(read_version(&with), 2);
+
+        // A manifest that loses its source goes back to 1.
+        let mut m = lib.get(with.id()).unwrap().manifest;
+        m.light.source = None;
+        Library::write_manifest(&with.dir, &mut m).unwrap();
+        assert_eq!(m.version, 1);
+        assert_eq!(read_version(&with), 1);
+    }
+
+    #[test]
+    fn add_with_sources_keeps_original_and_crop() {
+        let (td, lib) = open_tmp();
+        let full = td.path().join("Full.PNG");
+        fs::write(&full, b"full").unwrap();
+        let cropped = td.path().join("crop.jpg");
+        fs::write(&cropped, b"crop").unwrap();
+        let dark = src(td.path(), "d.jpg");
+        let pair = lib
+            .add_with_sources(
+                "x",
+                NewImage {
+                    path: &cropped,
+                    original: Some((&full, crop_box())),
+                },
+                NewImage {
+                    path: &dark,
+                    original: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(pair.manifest.version, 2);
+        assert_eq!(pair.manifest.light.file, "light.jpg");
+        assert_eq!(pair.manifest.light.original_name, "crop.jpg");
+        let source = pair.manifest.light.source.clone().unwrap();
+        assert_eq!(source.file, "light-orig.png");
+        assert_eq!(source.crop, crop_box());
+        assert_eq!(fs::read(pair.light_path()).unwrap(), b"crop");
+        assert_eq!(fs::read(pair.dir.join("light-orig.png")).unwrap(), b"full");
+        assert_eq!(
+            pair.source_path(Variant::Light),
+            Some(pair.dir.join("light-orig.png"))
+        );
+        assert_eq!(
+            pair.crop_source_path(Variant::Light),
+            pair.dir.join("light-orig.png")
+        );
+        assert_eq!(pair.crop_box(Variant::Light), Some(crop_box()));
+        assert_eq!(pair.manifest.dark.source, None);
+        assert_eq!(pair.source_path(Variant::Dark), None);
+        assert_eq!(pair.crop_source_path(Variant::Dark), pair.dark_path());
+        assert_eq!(pair.crop_box(Variant::Dark), None);
+        assert_eq!(lib.get(pair.id()).unwrap(), pair);
+        // A dangling original counts as none.
+        fs::remove_file(pair.dir.join("light-orig.png")).unwrap();
+        assert_eq!(pair.source_path(Variant::Light), None);
+        assert_eq!(pair.crop_box(Variant::Light), None);
+        assert_eq!(pair.crop_source_path(Variant::Light), pair.light_path());
+    }
+
+    #[test]
+    fn add_with_sources_without_original_matches_add() {
+        let (td, lib) = open_tmp();
+        let l = src(td.path(), "a.jpg");
+        let d = src(td.path(), "b.png");
+        let plain = |path| NewImage {
+            path,
+            original: None,
+        };
+        let pair = lib.add_with_sources("x", plain(&l), plain(&d)).unwrap();
+        let other = lib.add("x", &l, &d).unwrap();
+        assert_eq!(pair.manifest.version, 1);
+        assert_eq!(pair.manifest.light, other.manifest.light);
+        assert_eq!(pair.manifest.dark, other.manifest.dark);
+        assert_eq!(pair.manifest.light.source, None);
+        let names = |p: &Pair| {
+            let mut v: Vec<_> = fs::read_dir(&p.dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(&pair), names(&other));
+        // A missing original is an error and leaves nothing behind.
+        let missing = td.path().join("missing.png");
+        let before = fs::read_dir(lib.pairs_dir()).unwrap().count();
+        assert!(matches!(
+            lib.add_with_sources(
+                "x",
+                NewImage { path: &l, original: Some((&missing, crop_box())) },
+                plain(&d)
+            ),
+            Err(LibraryError::ImageNotFound(p)) if p == missing
+        ));
+        assert_eq!(fs::read_dir(lib.pairs_dir()).unwrap().count(), before);
     }
 }
