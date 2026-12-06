@@ -19,6 +19,15 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.1.0" date="2026-12-06">
+      <description>
+        <ul>
+          <li>Cropping keeps the original, so you can crop a saved pair again from the full image</li>
+          <li>Hold Shift while cropping to keep only the cropped image</li>
+          <li>Long pair names no longer widen the details pane</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.0" date="2026-12-05">
       <description>
         <ul>
